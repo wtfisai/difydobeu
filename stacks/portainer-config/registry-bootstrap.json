@@ -1,0 +1,90 @@
+{
+  "version": "1.0",
+  "description": "Portainer registry configuration bootstrap",
+  "registries": [
+    {
+      "name": "Docker Hub (wtfisai)",
+      "url": "https://hub.docker.com",
+      "type": "dockerhub",
+      "authentication": true,
+      "username": "${DOCKER_HUB_USERNAME}",
+      "password": "${DOCKER_HUB_TOKEN}",
+      "email": "${DOCKER_HUB_EMAIL}",
+      "ecr": {
+        "region": ""
+      },
+      "gitlab": {
+        "projectId": 0,
+        "instanceUrl": ""
+      },
+      "quay": {
+        "useOrganisationName": false,
+        "organisationName": ""
+      },
+      "baseURL": "",
+      "management": true,
+      "userAccessPolicies": {},
+      "teamAccessPolicies": {},
+      "registryAccesses": {
+        "users": {},
+        "teams": {}
+      }
+    },
+    {
+      "name": "GitHub Container Registry (wtfisai)",
+      "url": "https://ghcr.io",
+      "type": "github",
+      "authentication": true,
+      "username": "${DOCKER_HUB_USERNAME}",
+      "password": "${GITHUB_TOKEN}",
+      "email": "${DOCKER_HUB_EMAIL}",
+      "ecr": {
+        "region": ""
+      },
+      "gitlab": {
+        "projectId": 0,
+        "instanceUrl": ""
+      },
+      "quay": {
+        "useOrganisationName": false,
+        "organisationName": ""
+      },
+      "baseURL": "",
+      "management": true,
+      "userAccessPolicies": {},
+      "teamAccessPolicies": {},
+      "registryAccesses": {
+        "users": {},
+        "teams": {}
+      }
+    },
+    {
+      "name": "Local Registry",
+      "url": "https://registry.${DOMAIN}",
+      "type": "custom",
+      "authentication": true,
+      "username": "${REGISTRY_USERNAME}",
+      "password": "${REGISTRY_PASSWORD}",
+      "email": "${DOCKER_HUB_EMAIL}",
+      "ecr": {
+        "region": ""
+      },
+      "gitlab": {
+        "projectId": 0,
+        "instanceUrl": ""
+      },
+      "quay": {
+        "useOrganisationName": false,
+        "organisationName": ""
+      },
+      "baseURL": "",
+      "management": true,
+      "userAccessPolicies": {},
+      "teamAccessPolicies": {},
+      "registryAccesses": {
+        "users": {},
+        "teams": {}
+      }
+    }
+  ]
+}

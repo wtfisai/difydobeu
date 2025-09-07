@@ -1,0 +1,227 @@
+# Caddy Configuration for *.dobeu.net Subdomain SSL
+# Automated SSL certificate management with 3-character subdomain naming
+
+# Main Dify LLM Platform
+dfy.dobeu.net {
+    reverse_proxy dify-web:3000
+    
+    handle_path /api/* {
+        reverse_proxy dify-api:5001
+    }
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/dify.log {
+            roll_size 100mb
+            roll_keep 5
+        }
+    }
+    
+    header {
+        # Security headers
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+# API Endpoint
+api.dobeu.net {
+    reverse_proxy dify-api:5001
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/api.log
+    }
+    
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options nosniff
+        Access-Control-Allow-Origin "https://dfy.dobeu.net"
+    }
+}
+
+# Portainer Business Edition (Single/Multi-Node)
+ptr.dobeu.net {
+    reverse_proxy portainer-business:9000 portainer-manager:9000
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/portainer.log
+    }
+}
+
+# Portainer Multi-Node Load Balancer
+ptr-lb.dobeu.net {
+    reverse_proxy portainer-lb:80
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/portainer-lb.log
+    }
+}
+
+# Portainer Node 2
+ptr2.dobeu.net {
+    reverse_proxy portainer-node2:9000
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/portainer-node2.log
+    }
+}
+
+# Portainer Node 3
+ptr3.dobeu.net {
+    reverse_proxy portainer-node3:9000
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/portainer-node3.log
+    }
+}
+
+# Grafana Monitoring Dashboard
+grf.dobeu.net {
+    reverse_proxy grafana:3000
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/grafana.log
+    }
+}
+
+# Prometheus Metrics
+prm.dobeu.net {
+    reverse_proxy prometheus:9090
+    
+    encode gzip
+    
+    # Basic auth for Prometheus (security)
+    basicauth {
+        admin $2a$14$hNKNqRyLk9VkHfwgEHRzK.bW9tz5jI7QjSQH7nPlGe0c8s5kN.Z8K
+    }
+    
+    log {
+        output file /var/log/caddy/prometheus.log
+    }
+}
+
+# Jenkins CI/CD
+jnk.dobeu.net {
+    reverse_proxy jenkins:8080
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/jenkins.log
+    }
+}
+
+# GitLab Repository
+git.dobeu.net {
+    reverse_proxy gitlab:80
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/gitlab.log
+    }
+}
+
+# Redis Commander (Database Management)
+rdb.dobeu.net {
+    reverse_proxy redis-commander:8081
+    
+    encode gzip
+    
+    # Basic auth for Redis Commander
+    basicauth {
+        admin $2a$14$hNKNqRyLk9VkHfwgEHRzK.bW9tz5jI7QjSQH7nPlGe0c8s5kN.Z8K
+    }
+    
+    log {
+        output file /var/log/caddy/redis.log
+    }
+}
+
+# pgAdmin (PostgreSQL Management)
+pga.dobeu.net {
+    reverse_proxy pgadmin:80
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/pgadmin.log
+    }
+}
+
+# Kafka UI (Message Queue Management)
+kfk.dobeu.net {
+    reverse_proxy kafka-ui:8080
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/kafka.log
+    }
+}
+
+# Kibana (Elasticsearch Dashboard)
+elk.dobeu.net {
+    reverse_proxy kibana:5601
+    
+    encode gzip
+    
+    log {
+        output file /var/log/caddy/kibana.log
+    }
+}
+
+# Global configuration
+{
+    # ACME settings for automatic SSL
+    acme_ca https://acme-v02.api.letsencrypt.org/directory
+    acme_ca_root /etc/ssl/certs/ca-certificates.crt
+    
+    # Email for Let's Encrypt notifications
+    email admin@dobeu.net
+    
+    # Enable HTTP/3 (QUIC)
+    servers {
+        protocol {
+            experimental_http3
+        }
+    }
+    
+    # Global security settings
+    auto_https on
+    
+    # Rate limiting
+    order rate_limit before reverse_proxy
+}
+
+# Health check endpoint
+health.dobeu.net {
+    respond /health 200 {
+        body "OK"
+    }
+    
+    handle /status {
+        reverse_proxy caddy:2019/metrics
+    }
+}
+
+# Catch-all for undefined subdomains
+*.dobeu.net {
+    respond "Subdomain not configured" 404
+}

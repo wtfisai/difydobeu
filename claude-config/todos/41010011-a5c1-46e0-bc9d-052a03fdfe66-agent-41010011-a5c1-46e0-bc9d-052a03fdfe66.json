@@ -1,0 +1,12 @@
+[
+  {
+    "content": "Install Hugging Face Hub CLI",
+    "status": "in_progress",
+    "activeForm": "Installing Hugging Face Hub CLI"
+  },
+  {
+    "content": "Authenticate with provided token",
+    "status": "pending",
+    "activeForm": "Authenticating with provided token"
+  }
+]

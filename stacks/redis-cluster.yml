@@ -1,0 +1,210 @@
+# Redis Cluster with Replication and Sentinel
+#
+# This Docker Compose file sets up a highly available Redis cluster.
+# It includes:
+# - A Redis master node for write operations.
+# - Two Redis slave nodes for read operations and replication.
+# - Three Redis Sentinel nodes for monitoring the cluster and handling failover.
+# - Redis Commander for a web-based management interface.
+
+services:
+  # redis-master is the primary node in the Redis cluster.
+  # It handles all write operations and replicates data to the slaves.
+  redis-master:
+    image: redis:7-alpine
+    container_name: redis-master
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_master_data:/data
+      - ./redis/redis-master.conf:/usr/local/etc/redis/redis.conf
+    ports:
+      - '${REDIS_MASTER_PORT:-6379}:6379'
+    networks:
+      - redis_network
+    environment:
+      - REDIS_REPLICATION_MODE=master
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # redis-slave-1 is a read-only replica of the Redis master.
+  redis-slave-1:
+    image: redis:7-alpine
+    container_name: redis-slave-1
+    restart: unless-stopped
+    command: redis-server --slaveof redis-master 6379 --masterauth ${REDIS_PASSWORD} --requirepass ${REDIS_PASSWORD} --appendonly yes
+    volumes:
+      - redis_slave1_data:/data
+      - ./redis/redis-slave.conf:/usr/local/etc/redis/redis.conf
+    ports:
+      - '${REDIS_SLAVE1_PORT:-6380}:6379'
+    networks:
+      - redis_network
+    depends_on:
+      - redis-master
+    environment:
+      - REDIS_REPLICATION_MODE=slave
+      - REDIS_MASTER_HOST=redis-master
+      - REDIS_MASTER_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # redis-slave-2 is another read-only replica of the Redis master.
+  redis-slave-2:
+    image: redis:7-alpine
+    container_name: redis-slave-2
+    restart: unless-stopped
+    command: redis-server --slaveof redis-master 6379 --masterauth ${REDIS_PASSWORD} --requirepass ${REDIS_PASSWORD} --appendonly yes
+    volumes:
+      - redis_slave2_data:/data
+      - ./redis/redis-slave.conf:/usr/local/etc/redis/redis.conf
+    ports:
+      - '${REDIS_SLAVE2_PORT:-6381}:6379'
+    networks:
+      - redis_network
+    depends_on:
+      - redis-master
+    environment:
+      - REDIS_REPLICATION_MODE=slave
+      - REDIS_MASTER_HOST=redis-master
+      - REDIS_MASTER_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # redis-sentinel-1 is the first node in the Redis Sentinel ensemble.
+  # Sentinels monitor the master and slaves and perform automatic failover.
+  redis-sentinel-1:
+    image: redis:7-alpine
+    container_name: redis-sentinel-1
+    restart: unless-stopped
+    command: redis-sentinel /usr/local/etc/redis/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
+      - redis_sentinel1_data:/data
+    ports:
+      - '${REDIS_SENTINEL1_PORT:-26379}:26379'
+    networks:
+      - redis_network
+    depends_on:
+      - redis-master
+      - redis-slave-1
+      - redis-slave-2
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  # redis-sentinel-2 is the second node in the Redis Sentinel ensemble.
+  redis-sentinel-2:
+    image: redis:7-alpine
+    container_name: redis-sentinel-2
+    restart: unless-stopped
+    command: redis-sentinel /usr/local/etc/redis/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
+      - redis_sentinel2_data:/data
+    ports:
+      - '${REDIS_SENTINEL2_PORT:-26380}:26379'
+    networks:
+      - redis_network
+    depends_on:
+      - redis-master
+      - redis-slave-1
+      - redis-slave-2
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  # redis-sentinel-3 is the third node in the Redis Sentinel ensemble.
+  redis-sentinel-3:
+    image: redis:7-alpine
+    container_name: redis-sentinel-3
+    restart: unless-stopped
+    command: redis-sentinel /usr/local/etc/redis/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
+      - redis_sentinel3_data:/data
+    ports:
+      - '${REDIS_SENTINEL3_PORT:-26381}:26379'
+    networks:
+      - redis_network
+    depends_on:
+      - redis-master
+      - redis-slave-1
+      - redis-slave-2
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  # redis-commander provides a web-based UI for managing the Redis cluster.
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: redis-commander
+    restart: unless-stopped
+    environment:
+      - REDIS_HOSTS=master:redis-master:6379:0:${REDIS_PASSWORD},slave1:redis-slave-1:6379:0:${REDIS_PASSWORD},slave2:redis-slave-2:6379:0:${REDIS_PASSWORD}
+      - HTTP_USER=${REDIS_COMMANDER_USER:-admin}
+      - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD:-admin}
+    ports:
+      - '${REDIS_COMMANDER_PORT:-8081}:8081'
+    networks:
+      - redis_network
+    depends_on:
+      - redis-master
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+volumes:
+  redis_master_data:
+    driver: local
+  redis_slave1_data:
+    driver: local
+  redis_slave2_data:
+    driver: local
+  redis_sentinel1_data:
+    driver: local
+  redis_sentinel2_data:
+    driver: local
+  redis_sentinel3_data:
+    driver: local
+
+networks:
+  redis_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

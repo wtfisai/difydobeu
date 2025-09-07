@@ -1,0 +1,562 @@
+# AI Cost Management & Optimization Platform
+#
+# This Docker Compose file sets up a comprehensive platform for tracking, managing,
+# and optimizing the costs associated with using large language models (LLMs).
+# It includes services for API cost management, token counting, intelligent model
+# routing, machine learning-based optimization, and analytics dashboards.
+
+services:
+  # api-cost-manager is the central API for tracking costs and managing budgets.
+  # It provides endpoints for logging API calls, retrieving cost data, and configuring optimization settings.
+  api-cost-manager:
+    image: tiangolo/fastapi:latest
+    container_name: api-cost-manager
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    volumes:
+      - ./cost-optimizer/api:/app
+      - cost_data:/data
+      - cost_models:/models
+    environment:
+      # Database Configuration
+      - DATABASE_URL=postgresql://cost_user:${COST_DB_PASSWORD}@cost-postgres:5432/cost_optimization
+      - REDIS_URL=redis://cost-redis:6379/0
+      
+      # API Provider Configurations
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - TOGETHER_API_KEY=${TOGETHER_API_KEY}
+      - REPLICATE_API_KEY=${REPLICATE_API_KEY}
+      - COHERE_API_KEY=${COHERE_API_KEY}
+      
+      # Cost Optimization Settings
+      - DEFAULT_BUDGET_MONTHLY=${API_BUDGET_MONTHLY:-1000}
+      - COST_ALERT_THRESHOLD=${COST_ALERT_THRESHOLD:-0.8}
+      - AUTO_SWITCH_ENABLED=${AUTO_SWITCH_ENABLED:-true}
+      - ML_LEARNING_ENABLED=${ML_LEARNING_ENABLED:-true}
+      
+      # IDE Integration
+      - CURSOR_API_ENDPOINT=${CURSOR_API_ENDPOINT:-}
+      - WINDSURF_API_ENDPOINT=${WINDSURF_API_ENDPOINT:-}
+      
+      # Model Performance Tracking
+      - PERFORMANCE_TRACKING_ENABLED=true
+      - RESPONSE_QUALITY_SCORING=true
+      - USER_FEEDBACK_LEARNING=true
+    networks:
+      - cost_optimization
+      - monitoring_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cost-manager.rule=Host(`cost.${DOMAIN}`)"
+      - "traefik.http.services.cost-manager.loadbalancer.server.port=80"
+      - "com.dobeu.service=cost-optimization"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.5'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # token-counter provides a real-time service for counting tokens in text,
+  # which is essential for accurate cost calculation.
+  token-counter:
+    image: python:3.11-slim
+    container_name: token-counter
+    restart: unless-stopped
+    volumes:
+      - ./cost-optimizer/token-counter:/app
+      - cost_data:/data
+    environment:
+      - REDIS_URL=redis://cost-redis:6379/1
+      - DATABASE_URL=postgresql://cost_user:${COST_DB_PASSWORD}@cost-postgres:5432/cost_optimization
+      - TIKTOKEN_CACHE_DIR=/data/tiktoken_cache
+    working_dir: /app
+    command: ["python", "token_service.py"]
+    networks:
+      - cost_optimization
+    labels:
+      - "com.dobeu.service=token-analysis"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # model-router is an intelligent proxy that selects the most cost-effective model
+  # for a given request based on predefined strategies and real-time learning.
+  model-router:
+    image: python:3.11-slim
+    container_name: model-router
+    restart: unless-stopped
+    ports:
+      - "8091:8000"
+    volumes:
+      - ./cost-optimizer/model-router:/app
+      - cost_models:/models
+      - cost_data:/data
+    environment:
+      # Provider APIs
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - TOGETHER_API_KEY=${TOGETHER_API_KEY}
+      - REPLICATE_API_KEY=${REPLICATE_API_KEY}
+      - COHERE_API_KEY=${COHERE_API_KEY}
+      
+      # Router Configuration
+      - COST_MANAGER_URL=http://api-cost-manager/api/v1
+      - TOKEN_COUNTER_URL=http://token-counter:8000
+      - ML_OPTIMIZER_URL=http://ml-cost-optimizer:8000
+      
+      # Model Selection Strategy
+      - DEFAULT_STRATEGY=${MODEL_SELECTION_STRATEGY:-cost_performance_balanced}
+      - FALLBACK_MODEL=${FALLBACK_MODEL:-gpt-3.5-turbo}
+      - MAX_RETRIES=${MAX_RETRIES:-3}
+      - TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-30}
+      
+      # Real-time Learning
+      - LEARNING_RATE=${LEARNING_RATE:-0.01}
+      - ADAPTATION_INTERVAL=${ADAPTATION_INTERVAL:-100}
+    working_dir: /app
+    command: ["python", "router_service.py"]
+    networks:
+      - cost_optimization
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.model-router.rule=Host(`router.${DOMAIN}`)"
+      - "traefik.http.services.model-router.loadbalancer.server.port=8000"
+      - "com.dobeu.service=model-routing"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # ml-cost-optimizer uses machine learning to predict costs and suggest
+  # optimal model usage patterns. It can be trained on historical data.
+  ml-cost-optimizer:
+    image: tensorflow/tensorflow:2.13.0-gpu
+    container_name: ml-cost-optimizer
+    restart: unless-stopped
+    ports:
+      - "8092:8000"
+    volumes:
+      - ./cost-optimizer/ml-optimizer:/app
+      - cost_models:/models
+      - cost_data:/data
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    environment:
+      - DATABASE_URL=postgresql://cost_user:${COST_DB_PASSWORD}@cost-postgres:5432/cost_optimization
+      - REDIS_URL=redis://cost-redis:6379/2
+      - MODEL_STORAGE_PATH=/models
+      - DATA_STORAGE_PATH=/data
+      
+      # ML Configuration
+      - ML_MODEL_UPDATE_INTERVAL=${ML_UPDATE_INTERVAL:-3600}
+      - BATCH_SIZE=${ML_BATCH_SIZE:-32}
+      - EPOCHS=${ML_EPOCHS:-10}
+      - VALIDATION_SPLIT=${ML_VALIDATION_SPLIT:-0.2}
+      
+      # Feature Engineering
+      - FEATURE_ENGINEERING_ENABLED=true
+      - COST_PREDICTION_HORIZON=${COST_PREDICTION_HORIZON:-168}  # 7 days in hours
+      - PERFORMANCE_WEIGHT=${PERFORMANCE_WEIGHT:-0.6}
+      - COST_WEIGHT=${COST_WEIGHT:-0.4}
+      
+      # GPU Configuration (if available)
+      - NVIDIA_VISIBLE_DEVICES=all
+      - TF_FORCE_GPU_ALLOW_GROWTH=true
+    working_dir: /app
+    command: ["python", "ml_optimizer.py"]
+    networks:
+      - cost_optimization
+    labels:
+      - "com.dobeu.service=ml-optimization"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2'
+        reservations:
+          memory: 1G
+          cpus: '0.5'
+
+  # cost-dashboard provides a Grafana-based dashboard for visualizing
+  # cost data, model usage, and performance metrics.
+  cost-dashboard:
+    image: grafana/grafana:10.0.0
+    container_name: cost-dashboard
+    restart: unless-stopped
+    ports:
+      - "3010:3000"
+    volumes:
+      - cost_grafana_data:/var/lib/grafana
+      - ./cost-optimizer/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./cost-optimizer/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=https://cost-analytics.${DOMAIN}
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      
+      # Database Configuration
+      - GF_DATABASE_TYPE=postgres
+      - GF_DATABASE_HOST=cost-postgres:5432
+      - GF_DATABASE_NAME=grafana
+      - GF_DATABASE_USER=grafana_user
+      - GF_DATABASE_PASSWORD=${GRAFANA_DB_PASSWORD}
+      
+      # Cost-specific settings
+      - GF_INSTALL_PLUGINS=grafana-worldmap-panel,grafana-clock-panel,grafana-simple-json-datasource
+      - GF_FEATURE_TOGGLES_ENABLE=publicDashboards
+      
+      # API Integration
+      - COST_MANAGER_API=http://api-cost-manager/api/v1
+      - PROMETHEUS_URL=http://prometheus:9090
+    networks:
+      - cost_optimization
+      - monitoring_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cost-dashboard.rule=Host(`cost-analytics.${DOMAIN}`)"
+      - "traefik.http.services.cost-dashboard.loadbalancer.server.port=3000"
+      - "com.dobeu.service=cost-analytics"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # ide-integration provides real-time cost feedback directly within IDEs
+  # like VS Code, Cursor, and Windsurf.
+  ide-integration:
+    image: node:18-alpine
+    container_name: ide-integration
+    restart: unless-stopped
+    ports:
+      - "3011:3000"
+    volumes:
+      - ./cost-optimizer/ide-integration:/app
+      - cost_data:/data
+    environment:
+      - NODE_ENV=production
+      - COST_MANAGER_URL=http://api-cost-manager/api/v1
+      - MODEL_ROUTER_URL=http://model-router:8000
+      
+      # IDE Configurations
+      - CURSOR_INTEGRATION_ENABLED=${CURSOR_INTEGRATION_ENABLED:-true}
+      - WINDSURF_INTEGRATION_ENABLED=${WINDSURF_INTEGRATION_ENABLED:-true}
+      - VS_CODE_INTEGRATION_ENABLED=${VS_CODE_INTEGRATION_ENABLED:-true}
+      
+      # WebSocket Configuration
+      - WS_PORT=3001
+      - WS_HEARTBEAT_INTERVAL=30000
+      - MAX_CONNECTIONS=1000
+      
+      # Real-time Cost Updates
+      - COST_UPDATE_INTERVAL=5000
+      - TOKEN_COUNT_INTERVAL=1000
+      - MODEL_SWITCH_NOTIFICATIONS=true
+    working_dir: /app
+    command: ["npm", "run", "start"]
+    networks:
+      - cost_optimization
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ide-integration.rule=Host(`ide.${DOMAIN}`)"
+      - "traefik.http.services.ide-integration.loadbalancer.server.port=3000"
+      - "com.dobeu.service=ide-integration"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+
+  # cost-postgres is the PostgreSQL database with the TimescaleDB extension
+  # for storing time-series cost and performance data.
+  cost-postgres:
+    image: timescale/timescaledb-ha:pg14-latest
+    container_name: cost-postgres
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    volumes:
+      - cost_postgres_data:/var/lib/postgresql/data
+      - ./cost-optimizer/postgres/init:/docker-entrypoint-initdb.d:ro
+    environment:
+      - POSTGRES_DB=cost_optimization
+      - POSTGRES_USER=cost_user
+      - POSTGRES_PASSWORD=${COST_DB_PASSWORD}
+      - POSTGRES_MULTIPLE_DATABASES=grafana,timescaledb
+      - POSTGRES_MULTIPLE_USERS=grafana_user:${GRAFANA_DB_PASSWORD}
+      
+      # TimescaleDB Configuration
+      - TIMESCALEDB_TELEMETRY=off
+      - TS_TUNE_MEMORY=${POSTGRES_MEMORY:-1GB}
+      - TS_TUNE_NUM_CPUS=${POSTGRES_CPUS:-2}
+    networks:
+      - cost_optimization
+    labels:
+      - "com.dobeu.service=cost-database"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cost_user -d cost_optimization"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # cost-redis is the Redis instance for caching and in-memory data storage.
+  cost-redis:
+    image: redis:7-alpine
+    container_name: cost-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - cost_redis_data:/data
+      - ./cost-optimizer/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    networks:
+      - cost_optimization
+    labels:
+      - "com.dobeu.service=cost-cache"
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+
+  # cost-prometheus is the Prometheus instance for collecting metrics from the cost optimization services.
+  cost-prometheus:
+    image: prom/prometheus:v2.45.0
+    container_name: cost-prometheus
+    restart: unless-stopped
+    ports:
+      - "9091:9090"
+    volumes:
+      - cost_prometheus_data:/prometheus
+      - ./cost-optimizer/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./cost-optimizer/prometheus/rules:/etc/prometheus/rules:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=90d'
+      - '--web.enable-lifecycle'
+      - '--web.enable-admin-api'
+    networks:
+      - cost_optimization
+      - monitoring_network
+    labels:
+      - "com.dobeu.service=cost-metrics"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+
+  # cost-alertmanager handles alerts based on cost-related metrics from Prometheus.
+  cost-alertmanager:
+    image: prom/alertmanager:v0.25.0
+    container_name: cost-alertmanager
+    restart: unless-stopped
+    ports:
+      - "9094:9093"
+    volumes:
+      - cost_alertmanager_data:/alertmanager
+      - ./cost-optimizer/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--web.external-url=https://cost-alerts.${DOMAIN}'
+    environment:
+      # Notification Channels
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL}
+      - EMAIL_SMTP_HOST=${EMAIL_SMTP_HOST}
+      - EMAIL_SMTP_PORT=${EMAIL_SMTP_PORT}
+      - EMAIL_SMTP_USERNAME=${EMAIL_SMTP_USERNAME}
+      - EMAIL_SMTP_PASSWORD=${EMAIL_SMTP_PASSWORD}
+      - TEAMS_WEBHOOK_URL=${TEAMS_WEBHOOK_URL}
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL}
+    networks:
+      - cost_optimization
+      - monitoring_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cost-alerts.rule=Host(`cost-alerts.${DOMAIN}`)"
+      - "traefik.http.services.cost-alerts.loadbalancer.server.port=9093"
+      - "com.dobeu.service=cost-alerting"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9093/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+
+# Networks
+networks:
+  cost_optimization:
+    driver: overlay
+    attachable: true
+    driver_opts:
+      encrypted: "true"
+    labels:
+      - "com.dobeu.network=cost-optimization"
+
+  monitoring_network:
+    external: true
+    name: monitoring_network
+
+# Volumes
+volumes:
+  cost_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/data
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=90d"
+
+  cost_models:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/models
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=365d"
+
+  cost_postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/postgres
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=30d"
+
+  cost_redis_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/redis
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=7d"
+
+  cost_grafana_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/grafana
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=30d"
+
+  cost_prometheus_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/prometheus
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=90d"
+
+  cost_alertmanager_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cost-optimizer/alertmanager
+    labels:
+      - "backup.enable=true"
+      - "backup.retention=30d"

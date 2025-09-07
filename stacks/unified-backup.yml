@@ -1,0 +1,206 @@
+# Unified Backup Service for All Portainer Stacks
+#
+# This Docker Compose file sets up a unified backup service that can back up,
+# replicate, and restore data from all other stacks in the deployment.
+# It includes services for coordinating backups, monitoring backup jobs,
+# and restoring data from backups.
+
+services:
+  # backup-coordinator is the main service that orchestrates the backup process.
+  # It runs scheduled backups of all services and can sync them to remote storage.
+  backup-coordinator:
+    image: alpine:latest
+    container_name: unified-backup
+    restart: unless-stopped
+    environment:
+      # Backup Configuration
+      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_COMPRESSION: ${BACKUP_COMPRESSION:-9}
+      
+      # Database Connections
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-dify}
+      
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      
+      WEAVIATE_HOST: ${WEAVIATE_HOST:-weaviate}
+      WEAVIATE_API_KEY: ${WEAVIATE_API_KEY}
+      
+      # Notification Settings
+      BACKUP_WEBHOOK_URL: ${BACKUP_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      
+      # Remote Storage (Optional)
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      
+      RSYNC_TARGET: ${RSYNC_TARGET:-}
+      RSYNC_USER: ${RSYNC_USER:-}
+      RSYNC_KEY_PATH: /root/.ssh/id_rsa
+    volumes:
+      # Backup Storage
+      - backup_data:/backups
+      - backup_remote:/remote-backups
+      
+      # Access to other stack volumes
+      - portainer_data:/volumes/portainer:ro
+      - grafana_data:/volumes/grafana:ro
+      - prometheus_data:/volumes/prometheus:ro
+      - postgres_primary_data:/volumes/postgres:ro
+      - jenkins_home:/volumes/jenkins:ro
+      - redis_master_data:/volumes/redis:ro
+      
+      # Docker socket for volume management
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      
+      # SSH keys for remote sync
+      - ./backup/ssh:/root/.ssh:ro
+      
+      # Scripts and configurations
+      - ./backup/backup-script.sh:/usr/local/bin/backup-script.sh:ro
+      - ./backup/restore-script.sh:/usr/local/bin/restore-script.sh:ro
+      - ./backup/sync-script.sh:/usr/local/bin/sync-script.sh:ro
+    networks:
+      - backup_network
+      - dify_network
+      - monitoring_network
+      - postgres_network
+      - redis_network
+    depends_on:
+      - postgres
+      - redis
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # Install required packages
+        apk add --no-cache \
+          postgresql16-client \
+          redis \
+          curl \
+          rsync \
+          openssh-client \
+          docker-cli \
+          aws-cli
+        
+        # Setup cron for automated backups
+        echo "$$BACKUP_SCHEDULE /usr/local/bin/backup-script.sh" | crontab -
+        echo "0 3 * * 0 /usr/local/bin/sync-script.sh" | crontab -
+        
+        # Start cron daemon
+        crond -f -l 8
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  # backup-monitor collects metrics about the backup process and exposes them
+  # to Prometheus.
+  backup-monitor:
+    image: prom/node-exporter:latest
+    container_name: backup-monitor
+    restart: unless-stopped
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--collector.textfile.directory=/var/lib/node_exporter/textfile_collector'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+      - backup_metrics:/var/lib/node_exporter/textfile_collector
+    ports:
+      - "9101:9100"
+    networks:
+      - monitoring_network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+
+  # backup-restorer is a service for restoring data from backups.
+  # It is only run when the 'restore' profile is activated.
+  backup-restorer:
+    image: alpine:latest
+    container_name: backup-restorer
+    restart: "no"
+    profiles:
+      - restore
+    environment:
+      RESTORE_DATE: ${RESTORE_DATE:-latest}
+      RESTORE_TARGET: ${RESTORE_TARGET:-all}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - backup_data:/backups:ro
+      - ./backup/restore-script.sh:/usr/local/bin/restore-script.sh:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - backup_network
+      - dify_network
+      - monitoring_network
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache postgresql16-client redis docker-cli
+        /usr/local/bin/restore-script.sh
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+volumes:
+  backup_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${PWD}/data/backups
+      o: bind
+  backup_remote:
+    driver: local
+  backup_metrics:
+    driver: local
+  
+  # External volume references (must exist)
+  portainer_data:
+    external: true
+  grafana_data:
+    external: true
+  prometheus_data:
+    external: true
+  postgres_primary_data:
+    external: true
+  jenkins_home:
+    external: true
+  redis_master_data:
+    external: true
+
+networks:
+  backup_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.36.0.0/24
+  dify_network:
+    external: true
+  monitoring_network:
+    external: true
+  postgres_network:
+    external: true
+  redis_network:
+    external: true

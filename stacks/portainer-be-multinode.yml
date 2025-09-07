@@ -1,0 +1,369 @@
+# Multi-Node Portainer Business Edition Deployment
+#
+# This Docker Compose file sets up a multi-node Portainer Business Edition
+# cluster for high availability and scalability. It supports multiple license
+# keys for deploying a cluster with one manager node and multiple worker nodes.
+#
+# The stack includes:
+# - A primary Portainer BE manager node.
+# - One or more secondary Portainer BE worker nodes.
+# - An HAProxy load balancer to distribute traffic across the nodes.
+# - A shared Portainer agent for inter-node communication.
+
+services:
+  # portainer-manager is the primary node in the Portainer cluster.
+  # It handles all management operations and coordinates with the worker nodes.
+  portainer-manager:
+    image: portainer/portainer-ee:2.19.4
+    container_name: portainer-manager
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - portainer_data:/data
+      - portainer_certs:/certs
+      - ./portainer-config:/config:ro
+      - ../claude-config:/claude-config:ro
+    ports:
+      - "9000:9000"   # HTTP Admin
+      - "9443:9443"   # HTTPS Admin  
+      - "8000:8000"   # Edge Agent Tunnel
+    command: >
+      --http-enabled
+      --bind=:9000
+      --bind-https=:9443
+      --tunnel-port=8000
+      --admin-password-file=/data/admin_password
+      --ssl-cert=/certs/portainer.crt
+      --ssl-key=/certs/portainer.key
+      --templates-file=/config/templates-enhanced.json
+      --logo=/config/logo.png
+      --enable-edge-compute-features
+      --snapshot-interval=5m
+      --prune-interval=1h
+      --license-key=${PORTAINER_LICENSE_KEY}
+      --cluster-addr=${PORTAINER_CLUSTER_ADDR:-0.0.0.0:9000}
+    environment:
+      # Primary Node Configuration
+      - PORTAINER_LICENSE_KEY=${PORTAINER_LICENSE_KEY}
+      - PORTAINER_NODE_ROLE=manager
+      - PORTAINER_CLUSTER_MODE=${PORTAINER_CLUSTER_MODE:-swarm}
+      - PORTAINER_ENABLE_EDGE_COMPUTE=${PORTAINER_ENABLE_EDGE_COMPUTE:-true}
+      
+      # Registry Configuration (shared across all nodes)
+      - DOCKER_HUB_USERNAME=${DOCKER_HUB_USERNAME:-}
+      - DOCKER_HUB_TOKEN=${DOCKER_HUB_TOKEN:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      
+      # Authentication Integrations
+      - PORTAINER_LDAP_URL=${LDAP_URL:-}
+      - PORTAINER_OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID:-}
+      - PORTAINER_OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET:-}
+      
+      # AI Model Integration
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-3-sonnet}
+      
+      # Cluster Configuration
+      - PORTAINER_CLUSTER_ADDR=${PORTAINER_CLUSTER_ADDR:-0.0.0.0:9000}
+      - PORTAINER_CLUSTER_SECRET=${PORTAINER_CLUSTER_SECRET:-}
+      - PORTAINER_AGENT_SECRET=${PORTAINER_AGENT_SECRET:-}
+    networks:
+      - portainer_network
+      - monitoring_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portainer.rule=Host(`ptr.${DOMAIN}`)"
+      - "traefik.http.routers.portainer.tls.certresolver=letsencrypt"
+      - "traefik.http.services.portainer.loadbalancer.server.port=9000"
+      - "com.portainer.description=Portainer BE Manager Node"
+      - "com.portainer.node.role=manager"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/api/system/info || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: '2'
+          memory: ${PORTAINER_MEMORY_LIMIT:-2G}
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # portainer-node2 is a secondary worker node in the Portainer cluster.
+  portainer-node2:
+    image: portainer/portainer-ee:2.19.4
+    container_name: portainer-node2
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - portainer_node2_data:/data
+      - portainer_certs:/certs:ro
+    ports:
+      - "9001:9000"   # HTTP Admin Node 2
+      - "9444:9443"   # HTTPS Admin Node 2
+      - "8001:8000"   # Edge Tunnel Node 2
+    command: >
+      --http-enabled
+      --bind=:9000
+      --bind-https=:9443
+      --tunnel-port=8000
+      --license-key=${PORTAINER_LICENSE_KEY_NODE2}
+      --cluster-addr=${PORTAINER_CLUSTER_ADDR:-portainer-manager:9000}
+      --agent-secret=${PORTAINER_AGENT_SECRET:-}
+      --enable-edge-compute-features
+    environment:
+      # Node 2 Configuration
+      - PORTAINER_LICENSE_KEY=${PORTAINER_LICENSE_KEY_NODE2}
+      - PORTAINER_NODE_ROLE=worker
+      - PORTAINER_CLUSTER_MODE=${PORTAINER_CLUSTER_MODE:-swarm}
+      - PORTAINER_CLUSTER_ADDR=${PORTAINER_CLUSTER_ADDR:-portainer-manager:9000}
+      - PORTAINER_AGENT_SECRET=${PORTAINER_AGENT_SECRET:-}
+      
+      # Shared AI Integration
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    networks:
+      - portainer_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portainer-node2.rule=Host(`ptr2.${DOMAIN}`)"
+      - "traefik.http.routers.portainer-node2.tls.certresolver=letsencrypt"
+      - "traefik.http.services.portainer-node2.loadbalancer.server.port=9000"
+      - "com.portainer.description=Portainer BE Worker Node 2"
+      - "com.portainer.node.role=worker"
+      - "com.portainer.node.number=2"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/api/system/info || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      placement:
+        constraints:
+          - node.role == worker
+      resources:
+        limits:
+          cpus: '1'
+          memory: ${PORTAINER_NODE2_MEMORY_LIMIT:-1G}
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    depends_on:
+      - portainer-manager
+
+  # portainer-node3 is an optional third worker node for enhanced redundancy.
+  portainer-node3:
+    image: portainer/portainer-ee:2.19.4
+    container_name: portainer-node3
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - portainer_node3_data:/data
+      - portainer_certs:/certs:ro
+    ports:
+      - "9002:9000"   # HTTP Admin Node 3
+      - "9445:9443"   # HTTPS Admin Node 3
+      - "8002:8000"   # Edge Tunnel Node 3
+    command: >
+      --http-enabled
+      --bind=:9000
+      --bind-https=:9443
+      --tunnel-port=8000
+      --license-key=${PORTAINER_LICENSE_KEY_NODE3}
+      --cluster-addr=${PORTAINER_CLUSTER_ADDR:-portainer-manager:9000}
+      --agent-secret=${PORTAINER_AGENT_SECRET:-}
+      --enable-edge-compute-features
+    environment:
+      # Node 3 Configuration
+      - PORTAINER_LICENSE_KEY=${PORTAINER_LICENSE_KEY_NODE3:-}
+      - PORTAINER_NODE_ROLE=worker
+      - PORTAINER_CLUSTER_MODE=${PORTAINER_CLUSTER_MODE:-swarm}
+      - PORTAINER_CLUSTER_ADDR=${PORTAINER_CLUSTER_ADDR:-portainer-manager:9000}
+      - PORTAINER_AGENT_SECRET=${PORTAINER_AGENT_SECRET:-}
+      
+      # Shared AI Integration
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    networks:
+      - portainer_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portainer-node3.rule=Host(`ptr3.${DOMAIN}`)"
+      - "traefik.http.routers.portainer-node3.tls.certresolver=letsencrypt"
+      - "traefik.http.services.portainer-node3.loadbalancer.server.port=9000"
+      - "com.portainer.description=Portainer BE Worker Node 3"
+      - "com.portainer.node.role=worker"
+      - "com.portainer.node.number=3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/api/system/info || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      placement:
+        constraints:
+          - node.role == worker
+      resources:
+        limits:
+          cpus: '1'
+          memory: ${PORTAINER_NODE3_MEMORY_LIMIT:-1G}
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    depends_on:
+      - portainer-manager
+    profiles:
+      - multinode
+
+  # portainer-loadbalancer distributes traffic across the Portainer manager and worker nodes.
+  portainer-loadbalancer:
+    image: haproxy:2.8-alpine
+    container_name: portainer-lb
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./portainer-config/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - portainer_certs:/certs:ro
+    ports:
+      - "9090:80"     # HTTP Load Balancer
+      - "9443:443"    # HTTPS Load Balancer  
+      - "8404:8404"   # HAProxy Stats
+    environment:
+      - DOMAIN=${DOMAIN}
+    networks:
+      - portainer_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portainer-lb.rule=Host(`ptr-lb.${DOMAIN}`)"
+      - "traefik.http.routers.portainer-lb.tls.certresolver=letsencrypt"
+      - "traefik.http.services.portainer-lb.loadbalancer.server.port=80"
+      - "com.portainer.description=Portainer Multi-Node Load Balancer"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8404/stats || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      - portainer-manager
+      - portainer-node2
+    profiles:
+      - multinode
+
+  # portainer-agent-cluster is a shared agent for inter-node communication in the cluster.
+  portainer-agent-cluster:
+    image: portainer/agent:2.19.4-alpine
+    container_name: portainer-agent-cluster
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/volumes:/var/lib/docker/volumes:ro
+      - cluster_agent_data:/data
+    ports:
+      - "9003:9001"
+    environment:
+      - AGENT_CLUSTER_ADDR=${PORTAINER_CLUSTER_ADDR:-portainer-manager:9000}
+      - AGENT_SECRET=${PORTAINER_AGENT_SECRET:-}
+      - CAP_HOST_MANAGEMENT=1
+    networks:
+      - portainer_network
+    labels:
+      - "com.portainer.description=Portainer Cluster Agent"
+      - "com.portainer.cluster=true"
+    command: /app/agent --agent-cluster-addr=${PORTAINER_CLUSTER_ADDR:-portainer-manager:9000}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9001/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      mode: global
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.2'
+        reservations:
+          memory: 32M
+          cpus: '0.05'
+
+# Networks
+networks:
+  portainer_network:
+    driver: overlay
+    attachable: true
+    driver_opts:
+      encrypted: "true"
+    labels:
+      - "com.portainer.description=Portainer Multi-Node Network"
+
+  monitoring_network:
+    external: true
+    name: monitoring_network
+
+# Volumes
+volumes:
+  portainer_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/portainer-manager
+    labels:
+      - "backup.enable=true"
+      - "backup.schedule=0 2 * * *"
+
+  portainer_node2_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/portainer-node2
+    labels:
+      - "backup.enable=true"
+
+  portainer_node3_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/portainer-node3
+    labels:
+      - "backup.enable=true"
+
+  portainer_certs:
+    driver: local
+    driver_opts:
+      type: none  
+      o: bind
+      device: ${DATA_ROOT:-./data}/certs
+    labels:
+      - "backup.enable=true"
+
+  cluster_agent_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/cluster-agent
+    labels:
+      - "backup.enable=true"

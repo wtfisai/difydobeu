@@ -1,0 +1,183 @@
+# Caddy SSL Reverse Proxy for All Portainer Stacks
+#
+# This Docker Compose file sets up Caddy as a reverse proxy with automatic SSL
+# certificate management for all subdomains under the primary domain.
+# It includes services for DNS challenges, certificate monitoring, and log aggregation.
+
+services:
+  # caddy is the main reverse proxy service.
+  # It handles all incoming HTTP and HTTPS traffic, terminates SSL,
+  # and forwards requests to the appropriate backend services.
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy-ssl-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"          # Standard HTTP port
+      - "443:443"        # Standard HTTPS port
+      - "443:443/udp"    # HTTP/3 (QUIC)
+      - "2019:2019"      # Caddy admin API
+    volumes:
+      - caddy_data:/data   # Stores SSL certificates and other Caddy data
+      - caddy_config:/config # Stores Caddy's configuration
+      - caddy_logs:/var/log/caddy # Stores Caddy's logs
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro # The main Caddy configuration file
+    networks:
+      - caddy_network
+      - dify_network
+      - monitoring_network
+      - postgres_network
+      - redis_network
+      - jenkins_network
+      - gitlab_network
+      - nginx_network
+      - elastic_network
+      - kafka_network
+    environment:
+      DOMAIN: ${DOMAIN:-dobeu.net}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@dobeu.net}
+      CADDY_ADMIN_PASSWORD: ${CADDY_ADMIN_PASSWORD}
+    labels:
+      - "caddy.dobeu.net"
+    healthcheck:
+      test: ["CMD", "caddy", "version"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  # dns-challenge is a helper service for obtaining wildcard SSL certificates.
+  # It runs a script to perform a DNS challenge with a DNS provider like Cloudflare.
+  dns-challenge:
+    image: caddy:2-builder AS builder
+    container_name: caddy-dns-helper
+    restart: "no"
+    profiles:
+      - dns-setup # This service only runs when the 'dns-setup' profile is activated
+    environment:
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      DNS_PROVIDER: ${DNS_PROVIDER:-cloudflare}
+    volumes:
+      - ./caddy/dns-setup.sh:/setup.sh:ro
+    networks:
+      - caddy_network
+    command: ["/setup.sh"]
+
+  # cert-monitor exports SSL certificate metrics for Prometheus.
+  # It uses the node-exporter to expose metrics about certificate expiration dates.
+  cert-monitor:
+    image: prom/node-exporter:latest
+    container_name: cert-monitor
+    restart: unless-stopped
+    volumes:
+      - cert_metrics:/var/lib/node_exporter/textfile_collector
+      - caddy_data:/caddy-data:ro
+      - ./caddy/cert-monitor.sh:/usr/local/bin/cert-monitor.sh:ro
+    networks:
+      - monitoring_network
+    ports:
+      - "9102:9100"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache curl jq
+        echo "*/5 * * * * /usr/local/bin/cert-monitor.sh" | crontab -
+        crond -f &
+        /bin/node_exporter --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+
+  # cert-renewer periodically reloads Caddy to ensure certificates are renewed.
+  cert-renewer:
+    image: caddy:2-alpine
+    container_name: cert-renewer
+    restart: unless-stopped
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - caddy_network
+    environment:
+      RENEWAL_CHECK_INTERVAL: ${RENEWAL_CHECK_INTERVAL:-3600}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          sleep $$RENEWAL_CHECK_INTERVAL
+          caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile || true
+        done
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+
+  # caddy-logs sends Caddy's logs to Grafana Loki using Promtail.
+  caddy-logs:
+    image: grafana/promtail:latest
+    container_name: caddy-logs
+    restart: unless-stopped
+    volumes:
+      - caddy_logs:/var/log/caddy:ro
+      - ./caddy/promtail-config.yml:/etc/promtail/config.yml:ro
+    networks:
+      - monitoring_network
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - caddy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+
+volumes:
+  caddy_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${PWD}/data/caddy
+      o: bind
+  caddy_config:
+    driver: local
+  caddy_logs:
+    driver: local
+  cert_metrics:
+    driver: local
+
+networks:
+  caddy_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.37.0.0/24
+  
+  # External network references allow Caddy to connect to other stacks.
+  dify_network:
+    external: true
+  monitoring_network:
+    external: true
+  postgres_network:
+    external: true
+  redis_network:
+    external: true
+  jenkins_network:
+    external: true
+  gitlab_network:
+    external: true
+  nginx_network:
+    external: true
+  elastic_network:
+    external: true
+  kafka_network:
+    external: true

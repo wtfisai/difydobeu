@@ -1,0 +1,395 @@
+{
+  "version": "3",
+  "templates": [
+    {
+      "type": 3,
+      "title": "Dify LLM Platform",
+      "description": "Complete AI development platform with vector database and monitoring",
+      "note": "Production-ready deployment with PostgreSQL, Redis, and Weaviate",
+      "categories": ["AI/ML", "Development"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/langgenius/dify/main/web/public/logo/logo-site.png",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/dify-platform.yml"
+      },
+      "env": [
+        {
+          "name": "DOMAIN",
+          "label": "Domain",
+          "description": "Your domain name (e.g., example.com)"
+        },
+        {
+          "name": "DIFY_VERSION",
+          "label": "Dify Version",
+          "default": "0.8.0"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "label": "PostgreSQL Password",
+          "description": "Strong password for PostgreSQL database"
+        },
+        {
+          "name": "REDIS_PASSWORD", 
+          "label": "Redis Password",
+          "description": "Strong password for Redis cache"
+        },
+        {
+          "name": "OPENAI_API_KEY",
+          "label": "OpenAI API Key",
+          "description": "Your OpenAI API key for LLM integration"
+        },
+        {
+          "name": "ANTHROPIC_API_KEY",
+          "label": "Anthropic API Key", 
+          "description": "Your Anthropic API key for Claude integration"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Monitoring Stack",
+      "description": "Complete monitoring solution with Prometheus, Grafana, and AlertManager",
+      "note": "Production-ready monitoring with pre-configured dashboards",
+      "categories": ["Monitoring", "DevOps"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/grafana/grafana/main/public/img/grafana_icon.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/monitoring-stack.yml"
+      },
+      "env": [
+        {
+          "name": "DOMAIN",
+          "label": "Domain",
+          "description": "Your domain name"
+        },
+        {
+          "name": "GRAFANA_ADMIN_PASSWORD",
+          "label": "Grafana Admin Password",
+          "description": "Admin password for Grafana dashboard"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "PostgreSQL HA Cluster",
+      "description": "High availability PostgreSQL cluster with automatic failover",
+      "note": "Production PostgreSQL with streaming replication and pgBouncer",
+      "categories": ["Database"],
+      "platform": "linux", 
+      "logo": "https://wiki.postgresql.org/images/a/a4/PostgreSQL_logo.3colors.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/postgresql-ha.yml"
+      },
+      "env": [
+        {
+          "name": "POSTGRES_PASSWORD",
+          "label": "PostgreSQL Password",
+          "description": "Strong password for PostgreSQL"
+        },
+        {
+          "name": "POSTGRES_REPLICATION_PASSWORD", 
+          "label": "Replication Password",
+          "description": "Password for replication user"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Redis Cluster",
+      "description": "Redis cluster with master-slave replication and sentinel",
+      "note": "High performance Redis cluster with automatic failover",
+      "categories": ["Database", "Cache"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/redis/redis/unstable/src/redis-cli.png",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator", 
+        "stackfile": "stacks/redis-cluster.yml"
+      },
+      "env": [
+        {
+          "name": "REDIS_PASSWORD",
+          "label": "Redis Password",
+          "description": "Strong password for Redis cluster"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "SSL Reverse Proxy (Caddy)",
+      "description": "Automatic SSL reverse proxy with Let's Encrypt integration",
+      "note": "Zero-config HTTPS with automatic certificate management",
+      "categories": ["Proxy", "SSL"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/caddyserver/caddy/master/caddy.png",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/caddy-ssl.yml" 
+      },
+      "env": [
+        {
+          "name": "DOMAIN",
+          "label": "Domain",
+          "description": "Your domain name for SSL certificates"
+        },
+        {
+          "name": "ACME_EMAIL",
+          "label": "ACME Email",
+          "description": "Email for Let's Encrypt certificate notifications"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Unified Backup System", 
+      "description": "Automated backup solution with encryption and S3 support",
+      "note": "Enterprise backup with rotation, encryption, and cloud storage",
+      "categories": ["Backup", "Storage"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/restic/restic/master/doc/logo/restic-logo.png",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/unified-backup.yml"
+      },
+      "env": [
+        {
+          "name": "BACKUP_ENCRYPTION_KEY",
+          "label": "Backup Encryption Key",
+          "description": "Strong encryption key for backup data"
+        },
+        {
+          "name": "S3_BUCKET",
+          "label": "S3 Bucket Name", 
+          "description": "AWS S3 bucket for remote backups"
+        },
+        {
+          "name": "S3_ACCESS_KEY",
+          "label": "S3 Access Key",
+          "description": "AWS S3 access key"
+        },
+        {
+          "name": "S3_SECRET_KEY",
+          "label": "S3 Secret Key",
+          "description": "AWS S3 secret key"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "GitLab Community Edition",
+      "description": "Self-hosted Git repository with CI/CD pipelines",
+      "note": "Complete DevOps platform with integrated CI/CD",
+      "categories": ["Development", "CI/CD"],
+      "platform": "linux",
+      "logo": "https://about.gitlab.com/images/press/logo/svg/gitlab-logo-gray-stacked-rgb.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/gitlab-ce.yml"
+      },
+      "env": [
+        {
+          "name": "DOMAIN",
+          "label": "Domain", 
+          "description": "Your domain name"
+        },
+        {
+          "name": "GITLAB_HOSTNAME",
+          "label": "GitLab Hostname",
+          "default": "git.example.com"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Jenkins CI/CD",
+      "description": "Jenkins automation server with agent support",
+      "note": "Enterprise CI/CD with distributed builds",
+      "categories": ["CI/CD", "Automation"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/jenkinsci/jenkins/master/war/src/main/webapp/images/jenkins.png",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/jenkins.yml"
+      },
+      "env": [
+        {
+          "name": "DOMAIN",
+          "label": "Domain",
+          "description": "Your domain name"
+        },
+        {
+          "name": "JENKINS_AGENT_SECRET",
+          "label": "Jenkins Agent Secret",
+          "description": "Secret key for Jenkins agents"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "ELK Stack (Elasticsearch)",
+      "description": "Complete logging and analytics platform",
+      "note": "Elasticsearch cluster with Kibana for log analysis", 
+      "categories": ["Logging", "Analytics"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/elastic/elasticsearch/main/docs/reference/images/logo-elastic-stack-lt.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/elasticsearch-cluster.yml"
+      },
+      "env": [
+        {
+          "name": "ELASTIC_PASSWORD",
+          "label": "Elasticsearch Password",
+          "description": "Password for Elasticsearch cluster"
+        },
+        {
+          "name": "KIBANA_PASSWORD",
+          "label": "Kibana Password", 
+          "description": "Password for Kibana dashboard"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Kafka Message Streaming",
+      "description": "Apache Kafka cluster for event streaming",
+      "note": "High-throughput message streaming platform",
+      "categories": ["Streaming", "Messaging"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/apache/kafka/trunk/docs/images/kafka-logo.png",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator", 
+        "stackfile": "stacks/kafka-cluster.yml"
+      },
+      "env": [
+        {
+          "name": "KAFKA_UI_PASSWORD",
+          "label": "Kafka UI Password",
+          "description": "Password for Kafka UI dashboard"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Secrets Management (Vault)",
+      "description": "HashiCorp Vault for secrets management and rotation",
+      "note": "Enterprise secrets management with automatic rotation",
+      "categories": ["Security", "Secrets"],
+      "platform": "linux", 
+      "logo": "https://raw.githubusercontent.com/hashicorp/vault/main/ui/public/vault-logo.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/secrets/secrets-manager.yml"
+      },
+      "env": [
+        {
+          "name": "VAULT_ROOT_TOKEN",
+          "label": "Vault Root Token",
+          "description": "Root token for HashiCorp Vault"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Portainer Business Edition (Enhanced)",
+      "description": "Full-featured Portainer BE with AI integration, Edge IoT, and RBAC",
+      "note": "Production Portainer with OpenAI, CA management, Helm, and LDAP",
+      "categories": ["Management", "Containers"],
+      "platform": "linux",
+      "logo": "https://portainer.io/images/logos/portainer-logo-black.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/portainer-be-enhanced.yml"
+      },
+      "env": [
+        {
+          "name": "PORTAINER_LICENSE_KEY",
+          "label": "Portainer License Key",
+          "description": "Your Portainer Business Edition license key"
+        },
+        {
+          "name": "DOMAIN",
+          "label": "Domain",
+          "description": "Your domain name"
+        },
+        {
+          "name": "OPENAI_API_KEY",
+          "label": "OpenAI API Key",
+          "description": "OpenAI API key for AI-powered features"
+        },
+        {
+          "name": "ANTHROPIC_API_KEY", 
+          "label": "Anthropic API Key",
+          "description": "Anthropic API key for Claude integration"
+        },
+        {
+          "name": "LDAP_ADMIN_PASSWORD",
+          "label": "LDAP Admin Password",
+          "description": "Admin password for LDAP directory"
+        },
+        {
+          "name": "EDGE_KEY",
+          "label": "Edge Agent Key",
+          "description": "Key for Edge agent authentication"
+        },
+        {
+          "name": "HELM_AUTH_PASSWORD",
+          "label": "Helm Repository Password",
+          "description": "Password for Helm chart repository"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Portainer Multi-Node Cluster",
+      "description": "Multi-node Portainer BE deployment with load balancing and multiple license support",
+      "note": "Enterprise multi-node deployment with automatic failover and load balancing",
+      "categories": ["Management", "Containers", "Cluster"],
+      "platform": "linux",
+      "logo": "https://portainer.io/images/logos/portainer-logo-black.svg",
+      "repository": {
+        "url": "https://github.com/wtfisai/dify-dobeu-orchestrator",
+        "stackfile": "stacks/portainer-be-multinode.yml"
+      },
+      "env": [
+        {
+          "name": "PORTAINER_LICENSE_KEY",
+          "label": "Primary License Key",
+          "description": "Primary Portainer BE license key for manager node"
+        },
+        {
+          "name": "PORTAINER_LICENSE_KEY_NODE2",
+          "label": "Node 2 License Key",
+          "description": "Portainer BE license key for second node"
+        },
+        {
+          "name": "PORTAINER_LICENSE_KEY_NODE3",
+          "label": "Node 3 License Key",
+          "description": "Portainer BE license key for third node (optional)"
+        },
+        {
+          "name": "DOMAIN",
+          "label": "Domain",
+          "description": "Your domain name"
+        },
+        {
+          "name": "PORTAINER_CLUSTER_SECRET",
+          "label": "Cluster Secret",
+          "description": "Secret key for inter-node communication"
+        },
+        {
+          "name": "OPENAI_API_KEY",
+          "label": "OpenAI API Key",
+          "description": "OpenAI API key for AI-powered features"
+        },
+        {
+          "name": "ANTHROPIC_API_KEY",
+          "label": "Anthropic API Key",
+          "description": "Anthropic API key for Claude integration"
+        }
+      ]
+    }
+  ]
+}

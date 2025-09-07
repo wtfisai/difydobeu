@@ -1,0 +1,32 @@
+[
+  {
+    "content": "Check project configuration for agent/tool restrictions",
+    "status": "completed",
+    "activeForm": "Checking project configuration"
+  },
+  {
+    "content": "Update project config if restrictions found",
+    "status": "completed",
+    "activeForm": "Updating project config"
+  },
+  {
+    "content": "Create secret keeper for env variables",
+    "status": "completed",
+    "activeForm": "Creating secret keeper"
+  },
+  {
+    "content": "Setup backup directory structure for server transfer",
+    "status": "completed",
+    "activeForm": "Setting up backup directories"
+  },
+  {
+    "content": "Create migration documentation",
+    "status": "completed",
+    "activeForm": "Creating migration docs"
+  },
+  {
+    "content": "Create private GitHub repository for orchestrator",
+    "status": "in_progress",
+    "activeForm": "Creating GitHub repository"
+  }
+]

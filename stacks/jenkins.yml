@@ -1,0 +1,113 @@
+# Jenkins CI/CD with Docker-in-Docker
+#
+# This Docker Compose file sets up a Jenkins CI/CD environment. It includes:
+# - A Jenkins controller (formerly master) for managing jobs and the UI.
+# - A Jenkins inbound agent for executing build jobs.
+# - A Docker-in-Docker (dind) service to allow Jenkins jobs to build,
+#   run, and manage Docker containers.
+
+services:
+  # jenkins is the main Jenkins controller service.
+  # It hosts the Jenkins web interface and coordinates build jobs.
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    container_name: jenkins
+    restart: unless-stopped
+    user: root # Running as root to have access to the Docker socket
+    environment:
+      # Configuration for connecting to the Docker-in-Docker service
+      - DOCKER_HOST=tcp://docker:2376
+      - DOCKER_CERT_PATH=/certs/client
+      - DOCKER_TLS_VERIFY=1
+      # Set the Jenkins URL prefix
+      - JENKINS_OPTS=--prefix=/jenkins
+      - TZ=${TZ:-UTC}
+    ports:
+      - '${JENKINS_HTTP_PORT:-8080}:8080'
+      - '${JENKINS_AGENT_PORT:-50000}:50000'
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - jenkins_docker_certs:/certs/client:ro
+    networks:
+      - jenkins_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/jenkins/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  # jenkins-agent is an inbound agent that connects to the Jenkins controller
+  # to execute build jobs.
+  jenkins-agent:
+    image: jenkins/inbound-agent:latest
+    container_name: jenkins-agent
+    restart: unless-stopped
+    environment:
+      - JENKINS_URL=http://jenkins:8080/jenkins
+      - JENKINS_SECRET=${JENKINS_AGENT_SECRET}
+      - JENKINS_AGENT_NAME=${JENKINS_AGENT_NAME:-agent1}
+      - JENKINS_AGENT_WORKDIR=/home/jenkins/agent
+      - TZ=${TZ:-UTC}
+    volumes:
+      - jenkins_agent_workspace:/home/jenkins/agent
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - jenkins_network
+    depends_on:
+      - jenkins
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # docker-in-docker provides a Docker daemon that can be used by Jenkins jobs
+  # to build and run Docker containers. This is useful for CI/CD pipelines
+  # that need to interact with Docker.
+  docker-in-docker:
+    image: docker:dind
+    container_name: jenkins-docker
+    restart: unless-stopped
+    privileged: true
+    environment:
+      - DOCKER_TLS_CERTDIR=/certs
+    volumes:
+      - jenkins_docker_certs:/certs/client
+      - jenkins_dind_data:/var/lib/docker
+    ports:
+      - '2376:2376'
+    networks:
+      jenkins_network:
+        aliases:
+          - docker
+    command: --storage-driver overlay2
+
+volumes:
+  jenkins_home:
+    driver: local
+  jenkins_agent_workspace:
+    driver: local
+  jenkins_docker_certs:
+    driver: local
+  jenkins_dind_data:
+    driver: local
+
+networks:
+  jenkins_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.27.0.0/24

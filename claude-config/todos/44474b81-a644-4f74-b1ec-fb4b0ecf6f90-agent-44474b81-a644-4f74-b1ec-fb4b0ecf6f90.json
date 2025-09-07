@@ -1,0 +1,27 @@
+[
+  {
+    "content": "Create Portainer Business Edition stack templates",
+    "status": "in_progress",
+    "activeForm": "Creating Portainer BE stack templates"
+  },
+  {
+    "content": "Configure Docker permissions for Portainer",
+    "status": "pending",
+    "activeForm": "Configuring Docker permissions"
+  },
+  {
+    "content": "Set up template repository structure",
+    "status": "pending",
+    "activeForm": "Setting up template repository"
+  },
+  {
+    "content": "Test stack deployment in Portainer",
+    "status": "pending",
+    "activeForm": "Testing stack deployment"
+  },
+  {
+    "content": "Document template usage",
+    "status": "pending",
+    "activeForm": "Documenting template usage"
+  }
+]

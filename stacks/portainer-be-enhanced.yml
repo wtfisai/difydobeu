@@ -1,0 +1,489 @@
+# Production-Ready Portainer Business Edition with Full Feature Set
+#
+# This Docker Compose file sets up a production-ready Portainer Business Edition
+# environment with a wide range of features, including:
+# - SSL/TLS with a dedicated Certificate Authority (CA)
+# - Role-Based Access Control (RBAC) via LDAP integration
+# - AI model integration (OpenAI, Anthropic)
+# - Edge IoT device management
+# - Kubernetes Helm chart repository
+# - Private Docker registry
+
+services:
+  # portainer is the main Portainer Business Edition server.
+  # This is the core of the stack, providing the container management UI.
+  portainer:
+    image: portainer/portainer-ee:2.19.4
+    container_name: portainer-business
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - portainer_data:/data
+      - portainer_certs:/certs
+      - ./portainer-config:/config:ro
+      - ../claude-config:/claude-config:ro
+    ports:
+      - "9000:9000"   # HTTP Admin
+      - "9443:9443"   # HTTPS Admin  
+      - "8000:8000"   # Edge Agent Tunnel
+    command: >
+      --http-enabled
+      --bind=:9000
+      --bind-https=:9443
+      --tunnel-port=8000
+      --admin-password-file=/data/admin_password
+      --ssl-cert=/certs/portainer.crt
+      --ssl-key=/certs/portainer.key
+      --templates-file=/config/templates.json
+      --logo=/config/logo.png
+      --enable-edge-compute-features
+      --snapshot-interval=5m
+      --prune-interval=1h
+      --license-key=${PORTAINER_LICENSE_KEY}
+    environment:
+      # Core Configuration
+      - PORTAINER_LICENSE_KEY=${PORTAINER_LICENSE_KEY}
+      - PORTAINER_FEATURE_FLAGS=edge-async,kubernetes-rbac-default
+      
+      # Registry Configuration
+      - DOCKER_HUB_USERNAME=${DOCKER_HUB_USERNAME:-}
+      - DOCKER_HUB_TOKEN=${DOCKER_HUB_TOKEN:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      
+      # Authentication Integrations
+      - PORTAINER_LDAP_URL=${LDAP_URL:-}
+      - PORTAINER_OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID:-}
+      - PORTAINER_OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET:-}
+      - PORTAINER_SAML_METADATA_URL=${SAML_METADATA_URL:-}
+      
+      # AI Model Integration
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-3-sonnet}
+      
+      # Database Connection (for BE features)
+      - PORTAINER_DATABASE_URL=${PORTAINER_DB_URL:-file:///data/portainer.db}
+      
+      # Security Settings
+      - PORTAINER_SESSION_TIMEOUT=${SESSION_TIMEOUT:-8h}
+      - PORTAINER_PASSWORD_POLICY=${PASSWORD_POLICY:-strong}
+      - PORTAINER_ENABLE_HOST_MANAGEMENT_FEATURES=${ENABLE_HOST_MGMT:-true}
+      
+      # Logging Configuration
+      - PORTAINER_LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PORTAINER_LOG_FILE=/data/logs/portainer.log
+      
+      # Custom Branding
+      - PORTAINER_CUSTOM_LOGO_URL=${CUSTOM_LOGO_URL:-}
+      - PORTAINER_HIDE_INTERNAL_AUTH=${HIDE_INTERNAL_AUTH:-false}
+    networks:
+      - portainer_network
+      - monitoring_network
+    labels:
+      # Reverse Proxy Labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.portainer.rule=Host(`ptr.${DOMAIN}`)"
+      - "traefik.http.routers.portainer.tls.certresolver=letsencrypt"
+      - "traefik.http.services.portainer.loadbalancer.server.port=9000"
+      
+      # Metadata Labels
+      - "com.portainer.description=Portainer Business Edition with AI Integration"
+      - "com.portainer.environment=production"
+      - "com.portainer.version=2.19.4"
+      
+      # Backup Labels
+      - "backup.enable=true"
+      - "backup.volumes=portainer_data,portainer_certs"
+      - "backup.schedule=0 2 * * *"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/api/system/info || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: '2'
+          memory: ${PORTAINER_MEMORY_LIMIT:-2G}
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+      update_config:
+        parallelism: 1
+        delay: 30s
+        failure_action: rollback
+      restart_policy:
+        condition: any
+        delay: 30s
+        max_attempts: 3
+
+  # ca-manager provides a Certificate Authority (CA) for issuing and managing
+  # internal SSL/TLS certificates for the services in this stack.
+  ca-manager:
+    image: smallstep/step-ca:0.25.2
+    container_name: portainer-ca-manager
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - step_ca_data:/home/step
+      - portainer_certs:/certs
+      - ./ca-config:/config:ro
+    ports:
+      - "9001:9000"
+    environment:
+      - DOCKER_STEPCA_INIT_NAME="Portainer Enterprise CA"
+      - DOCKER_STEPCA_INIT_DNS_NAMES=ptr.${DOMAIN},ca.${DOMAIN},localhost,*.${DOMAIN}
+      - DOCKER_STEPCA_INIT_REMOTE_MANAGEMENT=true
+      - DOCKER_STEPCA_INIT_ACME=true
+    command: >
+      sh -c "
+        if [ ! -f /home/step/config/ca.json ]; then
+          step ca init --deployment-type=standalone 
+            --name='Portainer Enterprise CA' 
+            --dns=ptr.${DOMAIN},ca.${DOMAIN},localhost,*.${DOMAIN}
+            --address=0.0.0.0:9000 
+            --provisioner=admin 
+            --password-file=/config/ca-password &&
+          step ca provisioner add acme --type ACME &&
+          cp /home/step/certs/root_ca.crt /certs/ca.crt
+        fi &&
+        step-ca /home/step/config/ca.json --password-file=/config/ca-password
+      "
+    networks:
+      - portainer_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ca.rule=Host(`ca.${DOMAIN}`)"
+      - "traefik.http.routers.ca.tls.certresolver=letsencrypt"
+      - "com.portainer.description=Certificate Authority for Enterprise SSL Management"
+      - "backup.enable=true"
+      - "backup.volumes=step_ca_data"
+    healthcheck:
+      test: ["CMD", "step", "ca", "health", "--ca-url=https://localhost:9000"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 45s
+
+  # edge-agent is a Portainer agent designed for managing IoT and other edge devices.
+  edge-agent:
+    image: portainer/agent:2.19.4-alpine
+    container_name: portainer-edge-agent
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/volumes:/var/lib/docker/volumes:ro
+      - /:/host:ro
+      - edge_agent_data:/data
+    ports:
+      - "9002:9001"
+    environment:
+      - EDGE=1
+      - EDGE_ID=${EDGE_ID:-production-edge-cluster}
+      - EDGE_KEY=${EDGE_KEY:-}
+      - EDGE_INSECURE_POLL=${EDGE_INSECURE_POLL:-0}
+      - CAP_HOST_MANAGEMENT=1
+      - AGENT_CLUSTER_ADDR=${EDGE_CLUSTER_ADDR:-}
+      - AGENT_SECRET=${EDGE_AGENT_SECRET:-}
+      - EDGE_ASYNC=${EDGE_ASYNC:-1}
+      - EDGE_ASYNC_PING_INTERVAL=${EDGE_PING_INTERVAL:-60}
+    networks:
+      - portainer_network
+    labels:
+      - "com.portainer.description=Portainer Edge Agent for IoT Device Management"
+      - "com.portainer.edge.cluster=production"
+      - "backup.enable=true"
+      - "backup.volumes=edge_agent_data"
+    command: >
+      /app/agent 
+      --edge 
+      --edge-key=${EDGE_KEY:-} 
+      --edge-id=${EDGE_ID:-production-edge-cluster}
+      --edge-insecure-poll=${EDGE_INSECURE_POLL:-0}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9001/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.platform.os == linux
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+        reservations:
+          memory: 64M
+          cpus: '0.1'
+
+  # helm-repository provides a repository for storing and serving Helm charts,
+  # enabling Kubernetes integration.
+  helm-repository:
+    image: chartmuseum/chartmuseum:v0.16.0
+    container_name: portainer-helm-repo
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - helm_charts:/charts
+      - ./helm-config:/config:ro
+      - portainer_certs:/certs:ro
+    ports:
+      - "8081:8080"
+    environment:
+      # Core Configuration
+      - DEBUG=${HELM_DEBUG:-false}
+      - STORAGE=local
+      - STORAGE_LOCAL_ROOTDIR=/charts
+      
+      # Authentication
+      - BASIC_AUTH_USER=${HELM_AUTH_USER:-admin}
+      - BASIC_AUTH_PASS=${HELM_AUTH_PASSWORD:-}
+      - AUTH_ANONYMOUS_GET=${HELM_ANONYMOUS_GET:-false}
+      
+      # Upload Configuration
+      - CHART_POST_FORM_FIELD_NAME=chart
+      - PROV_POST_FORM_FIELD_NAME=prov
+      - DISABLE_API=${HELM_DISABLE_API:-false}
+      - ALLOW_OVERWRITE=${HELM_ALLOW_OVERWRITE:-true}
+      
+      # TLS Configuration
+      - TLS_CERT=/certs/helm.crt
+      - TLS_KEY=/certs/helm.key
+      - TLS_CA_CERT=/certs/ca.crt
+      
+      # Chart Repository Metadata
+      - CHART_URL=https://helm.${DOMAIN}
+      - DEPTH=${HELM_DEPTH:-1}
+      - INDEX_LIMIT=${HELM_INDEX_LIMIT:-0}
+      
+      # Kubernetes Integration
+      - KUBERNETES_NAMESPACE=${HELM_K8S_NAMESPACE:-portainer-system}
+      - KUBERNETES_SERVICE_ACCOUNT=${HELM_K8S_SA:-helm-chartmuseum}
+    networks:
+      - portainer_network
+    labels:
+      # Reverse Proxy Labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.helm.rule=Host(`helm.${DOMAIN}`)"
+      - "traefik.http.routers.helm.tls.certresolver=letsencrypt"
+      - "traefik.http.services.helm.loadbalancer.server.port=8080"
+      - "traefik.http.routers.helm.middlewares=helm-auth"
+      - "traefik.http.middlewares.helm-auth.basicauth.users=${HELM_BASIC_AUTH_USERS:-}"
+      
+      # Metadata Labels  
+      - "com.portainer.description=Helm Chart Repository for Kubernetes Integration"
+      - "com.portainer.service=helm-repository"
+      - "backup.enable=true"
+      - "backup.volumes=helm_charts"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f -u ${HELM_AUTH_USER:-admin}:${HELM_AUTH_PASSWORD:-changeme} http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 128M
+          cpus: '0.1'
+
+  # openldap provides a user directory service for centralized authentication
+  # and Role-Based Access Control (RBAC).
+  openldap:
+    image: osixia/openldap:1.5.0
+    container_name: portainer-ldap
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ldap_data:/var/lib/ldap
+      - ldap_config:/etc/ldap/slapd.d
+      - ./ldap-config:/container/service/slapd/assets/config/bootstrap/ldif/custom:ro
+      - portainer_certs:/certs:ro
+    ports:
+      - "389:389"   # LDAP
+      - "636:636"   # LDAPS
+    environment:
+      # Organization Configuration
+      - LDAP_ORGANISATION="Portainer Enterprise"
+      - LDAP_DOMAIN=${LDAP_DOMAIN:-portainer.local}
+      - LDAP_BASE_DN=${LDAP_BASE_DN:-dc=portainer,dc=local}
+      
+      # Admin Configuration
+      - LDAP_ADMIN_PASSWORD=${LDAP_ADMIN_PASSWORD:-}
+      - LDAP_CONFIG_PASSWORD=${LDAP_CONFIG_PASSWORD:-}
+      - LDAP_READONLY_USER=${LDAP_READONLY_USER:-true}
+      - LDAP_READONLY_USER_USERNAME=${LDAP_READONLY_USERNAME:-readonly}
+      - LDAP_READONLY_USER_PASSWORD=${LDAP_READONLY_PASSWORD:-}
+      
+      # TLS Configuration
+      - LDAP_TLS=true
+      - LDAP_TLS_CRT_FILENAME=ldap.crt
+      - LDAP_TLS_KEY_FILENAME=ldap.key
+      - LDAP_TLS_DH_PARAM_FILENAME=dhparam.pem
+      - LDAP_TLS_CA_CRT_FILENAME=ca.crt
+      - LDAP_TLS_ENFORCE=true
+      - LDAP_TLS_CIPHER_SUITE=SECURE256:-VERS-SSL3.0
+      - LDAP_TLS_PROTOCOL_MIN=3.1
+      - LDAP_TLS_VERIFY_CLIENT=demand
+      
+      # Logging
+      - LDAP_LOG_LEVEL=${LDAP_LOG_LEVEL:-256}
+    networks:
+      - portainer_network
+    labels:
+      - "com.portainer.description=LDAP Directory Service for User Management"
+      - "com.portainer.service=directory-service"
+      - "backup.enable=true"
+      - "backup.volumes=ldap_data,ldap_config"
+    healthcheck:
+      test: ["CMD-SHELL", "ldapsearch -x -h localhost -p 389 -D 'cn=admin,dc=portainer,dc=local' -w '$LDAP_ADMIN_PASSWORD' -b 'dc=portainer,dc=local' '(objectClass=*)' || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # docker-registry provides a private registry for storing Docker images.
+  docker-registry:
+    image: registry:2.8.3
+    container_name: portainer-registry
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - registry_data:/var/lib/registry
+      - ./registry-config:/etc/docker/registry:ro
+      - portainer_certs:/certs:ro
+    ports:
+      - "5000:5000"
+    environment:
+      - REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY=/var/lib/registry
+      - REGISTRY_HTTP_TLS_CERTIFICATE=/certs/registry.crt
+      - REGISTRY_HTTP_TLS_KEY=/certs/registry.key
+      - REGISTRY_AUTH=htpasswd
+      - REGISTRY_AUTH_HTPASSWD_REALM="Registry Realm"
+      - REGISTRY_AUTH_HTPASSWD_PATH=/etc/docker/registry/htpasswd
+      - REGISTRY_LOG_LEVEL=${REGISTRY_LOG_LEVEL:-info}
+      - REGISTRY_HEALTH_STORAGEDRIVER_ENABLED=true
+    networks:
+      - portainer_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.registry.rule=Host(`registry.${DOMAIN}`)"
+      - "traefik.http.routers.registry.tls.certresolver=letsencrypt"
+      - "traefik.http.services.registry.loadbalancer.server.port=5000"
+      - "com.portainer.description=Private Docker Registry"
+      - "backup.enable=true"
+      - "backup.volumes=registry_data"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider https://localhost:5000/v2/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+# Networks
+networks:
+  portainer_network:
+    driver: overlay
+    attachable: true
+    driver_opts:
+      encrypted: "true"
+    labels:
+      - "com.portainer.description=Portainer Enterprise Network"
+
+  monitoring_network:
+    external: true
+    name: monitoring_network
+
+# Volumes
+volumes:
+  portainer_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/portainer
+    labels:
+      - "backup.enable=true"
+      - "backup.schedule=0 2 * * *"
+
+  portainer_certs:
+    driver: local
+    driver_opts:
+      type: none  
+      o: bind
+      device: ${DATA_ROOT:-./data}/certs
+    labels:
+      - "backup.enable=true"
+
+  step_ca_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind  
+      device: ${DATA_ROOT:-./data}/step-ca
+    labels:
+      - "backup.enable=true"
+
+  edge_agent_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/edge-agent
+    labels:
+      - "backup.enable=true"
+
+  helm_charts:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/helm-charts
+    labels:
+      - "backup.enable=true"
+
+  ldap_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/ldap/data
+    labels:
+      - "backup.enable=true"
+
+  ldap_config:
+    driver: local  
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/ldap/config
+    labels:
+      - "backup.enable=true"
+
+  registry_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_ROOT:-./data}/registry
+    labels:
+      - "backup.enable=true"

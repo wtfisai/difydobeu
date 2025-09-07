@@ -1,0 +1,32 @@
+[
+  {
+    "content": "Research user's supply chain/logistics background for market opportunities",
+    "status": "completed",
+    "activeForm": "Researched user's supply chain/logistics background for market opportunities"
+  },
+  {
+    "content": "Deploy web scraping infrastructure to aggregate industry data",
+    "status": "completed",
+    "activeForm": "Deployed web scraping infrastructure to aggregate industry data"
+  },
+  {
+    "content": "Identify supply chain automation gaps in 3-15 employee businesses",
+    "status": "completed",
+    "activeForm": "Identified supply chain automation gaps in 3-15 employee businesses"
+  },
+  {
+    "content": "Build MVP prototype for food distribution automation platform",
+    "status": "completed",
+    "activeForm": "Completed deep strategic analysis for food distribution automation platform"
+  },
+  {
+    "content": "Execute 90-day customer discovery and technical spike plan",
+    "status": "in_progress",
+    "activeForm": "Executing 90-day customer discovery and technical spike plan"
+  },
+  {
+    "content": "Create comprehensive pitch deck and financial model for Series A",
+    "status": "pending",
+    "activeForm": "Creating comprehensive pitch deck and financial model for Series A"
+  }
+]

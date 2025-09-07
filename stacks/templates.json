@@ -1,0 +1,407 @@
+{
+  "version": "2",
+  "templates": [
+    {
+      "type": 3,
+      "title": "Portainer Business Edition",
+      "description": "Portainer Business Edition with Agent for enterprise Docker management",
+      "note": "Deploys Portainer BE with licensing support, agent, and enterprise features",
+      "categories": ["management", "docker"],
+      "platform": "linux",
+      "logo": "https://portainer.io/images/logos/portainer-logo-black.svg",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "portainer-be.yml"
+      },
+      "env": [
+        {
+          "name": "PORTAINER_LICENSE_KEY",
+          "label": "Portainer License Key",
+          "description": "Your Portainer Business Edition license key"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "GitLab Community Edition",
+      "description": "Complete GitLab CE instance with GitLab Runner for CI/CD",
+      "note": "Production-ready GitLab setup with backup configuration and runner integration",
+      "categories": ["git", "cicd", "development"],
+      "platform": "linux",
+      "logo": "https://about.gitlab.com/images/press/logo/svg/gitlab-logo-100.svg",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "gitlab-ce.yml"
+      },
+      "env": [
+        {
+          "name": "GITLAB_HOSTNAME",
+          "label": "GitLab Hostname",
+          "default": "gitlab.local"
+        },
+        {
+          "name": "GITLAB_HTTP_PORT",
+          "label": "GitLab HTTP Port",
+          "default": "80"
+        },
+        {
+          "name": "GITLAB_HTTPS_PORT",
+          "label": "GitLab HTTPS Port",
+          "default": "443"
+        },
+        {
+          "name": "GITLAB_SSH_PORT",
+          "label": "GitLab SSH Port",
+          "default": "2222"
+        },
+        {
+          "name": "RUNNER_REGISTRATION_TOKEN",
+          "label": "Runner Registration Token",
+          "description": "GitLab Runner registration token from GitLab admin area"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Jenkins with Docker-in-Docker",
+      "description": "Jenkins LTS with Docker-in-Docker support and agent for CI/CD pipelines",
+      "note": "Complete Jenkins setup with DinD capability for containerized builds",
+      "categories": ["cicd", "jenkins", "automation"],
+      "platform": "linux",
+      "logo": "https://www.jenkins.io/images/logo-title-opengraph.png",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "jenkins.yml"
+      },
+      "env": [
+        {
+          "name": "JENKINS_HTTP_PORT",
+          "label": "Jenkins HTTP Port",
+          "default": "8080"
+        },
+        {
+          "name": "JENKINS_AGENT_PORT",
+          "label": "Jenkins Agent Port",
+          "default": "50000"
+        },
+        {
+          "name": "JENKINS_AGENT_SECRET",
+          "label": "Jenkins Agent Secret",
+          "description": "Secret key for Jenkins agent connection"
+        },
+        {
+          "name": "JENKINS_AGENT_NAME",
+          "label": "Jenkins Agent Name",
+          "default": "agent1"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Complete Monitoring Stack",
+      "description": "Prometheus, Grafana, AlertManager, Loki, and Promtail for comprehensive monitoring",
+      "note": "Full monitoring solution with metrics, logs, and alerting capabilities",
+      "categories": ["monitoring", "prometheus", "grafana"],
+      "platform": "linux",
+      "logo": "https://grafana.com/static/img/logos/grafana_logo.svg",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "monitoring-stack.yml"
+      },
+      "env": [
+        {
+          "name": "GRAFANA_ADMIN_USER",
+          "label": "Grafana Admin User",
+          "default": "admin"
+        },
+        {
+          "name": "GRAFANA_ADMIN_PASSWORD",
+          "label": "Grafana Admin Password",
+          "default": "admin"
+        },
+        {
+          "name": "PROMETHEUS_PORT",
+          "label": "Prometheus Port",
+          "default": "9090"
+        },
+        {
+          "name": "GRAFANA_PORT",
+          "label": "Grafana Port",
+          "default": "3000"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "PostgreSQL High Availability",
+      "description": "PostgreSQL cluster with primary/replica setup, pgAdmin, and automated backups",
+      "note": "Production-ready PostgreSQL setup with replication and management tools",
+      "categories": ["database", "postgresql", "ha"],
+      "platform": "linux",
+      "logo": "https://www.postgresql.org/media/img/about/press/elephant.png",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "postgresql-ha.yml"
+      },
+      "env": [
+        {
+          "name": "POSTGRES_DB",
+          "label": "PostgreSQL Database",
+          "default": "postgres"
+        },
+        {
+          "name": "POSTGRES_USER",
+          "label": "PostgreSQL User",
+          "default": "postgres"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "label": "PostgreSQL Password",
+          "description": "Password for PostgreSQL user"
+        },
+        {
+          "name": "REPLICATION_USER",
+          "label": "Replication User",
+          "default": "replicator"
+        },
+        {
+          "name": "REPLICATION_PASSWORD",
+          "label": "Replication Password",
+          "description": "Password for replication user"
+        },
+        {
+          "name": "PGADMIN_EMAIL",
+          "label": "pgAdmin Email",
+          "default": "admin@admin.com"
+        },
+        {
+          "name": "PGADMIN_PASSWORD",
+          "label": "pgAdmin Password",
+          "default": "admin"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Redis Cluster with Sentinel",
+      "description": "Redis cluster with master/slave replication and Sentinel for high availability",
+      "note": "Production Redis setup with automatic failover and Redis Commander UI",
+      "categories": ["database", "redis", "cache"],
+      "platform": "linux",
+      "logo": "https://redis.io/images/redis-white.png",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "redis-cluster.yml"
+      },
+      "env": [
+        {
+          "name": "REDIS_PASSWORD",
+          "label": "Redis Password",
+          "description": "Password for Redis authentication"
+        },
+        {
+          "name": "REDIS_COMMANDER_USER",
+          "label": "Redis Commander User",
+          "default": "admin"
+        },
+        {
+          "name": "REDIS_COMMANDER_PASSWORD",
+          "label": "Redis Commander Password",
+          "default": "admin"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "NGINX Load Balancer",
+      "description": "NGINX reverse proxy with SSL termination, monitoring, and auto-renewal",
+      "note": "Production NGINX setup with Certbot for SSL certificates and Prometheus metrics",
+      "categories": ["proxy", "loadbalancer", "nginx"],
+      "platform": "linux",
+      "logo": "https://nginx.org/nginx.png",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "nginx-loadbalancer.yml"
+      },
+      "env": [
+        {
+          "name": "NGINX_HTTP_PORT",
+          "label": "NGINX HTTP Port",
+          "default": "80"
+        },
+        {
+          "name": "NGINX_HTTPS_PORT",
+          "label": "NGINX HTTPS Port",
+          "default": "443"
+        },
+        {
+          "name": "NGINX_STATUS_PORT",
+          "label": "NGINX Status Port",
+          "default": "8080"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Elasticsearch Cluster",
+      "description": "3-node Elasticsearch cluster with Kibana, Logstash, and security enabled",
+      "note": "Complete ELK stack with SSL security, authentication, and cluster management",
+      "categories": ["search", "analytics", "elasticsearch"],
+      "platform": "linux",
+      "logo": "https://www.elastic.co/static-res/images/elastic-logo-200.png",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "elasticsearch-cluster.yml"
+      },
+      "env": [
+        {
+          "name": "ELASTIC_PASSWORD",
+          "label": "Elastic Password",
+          "description": "Password for the elastic superuser"
+        },
+        {
+          "name": "KIBANA_PASSWORD",
+          "label": "Kibana Password",
+          "description": "Password for the kibana_system user"
+        },
+        {
+          "name": "KIBANA_ENCRYPTION_KEY",
+          "label": "Kibana Encryption Key",
+          "description": "32-character encryption key for Kibana"
+        },
+        {
+          "name": "ES_MEM_LIMIT",
+          "label": "Elasticsearch Memory Limit",
+          "default": "1g"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Kafka Cluster",
+      "description": "3-node Kafka cluster with Zookeeper ensemble and Kafka UI management",
+      "note": "Production Kafka setup with 3 brokers, 3 Zookeeper nodes, and web UI",
+      "categories": ["messaging", "kafka", "streaming"],
+      "platform": "linux",
+      "logo": "https://kafka.apache.org/images/logo.png",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "kafka-cluster.yml"
+      },
+      "env": [
+        {
+          "name": "KAFKA_UI_USERNAME",
+          "label": "Kafka UI Username",
+          "default": "admin"
+        },
+        {
+          "name": "KAFKA_UI_PASSWORD",
+          "label": "Kafka UI Password",
+          "default": "admin"
+        },
+        {
+          "name": "KAFKA_UI_PORT",
+          "label": "Kafka UI Port",
+          "default": "8080"
+        }
+      ]
+    },
+    {
+      "type": 3,
+      "title": "Dify AI Platform",
+      "description": "Complete LLM application development platform with API, web interface, vector database, and code execution sandbox",
+      "note": "Production-ready Dify deployment with PostgreSQL, Redis, Weaviate, NGINX reverse proxy, and security hardening",
+      "categories": ["ai", "llm", "platform", "development"],
+      "platform": "linux",
+      "logo": "https://docs.dify.ai/img/logo.svg",
+      "repository": {
+        "url": "https://github.com/your-org/portainer-templates",
+        "stackfile": "dify-platform.yml"
+      },
+      "env": [
+        {
+          "name": "DIFY_VERSION",
+          "label": "Dify Version",
+          "description": "Docker tag for Dify API and Web services",
+          "default": "1.8.0"
+        },
+        {
+          "name": "SECRET_KEY",
+          "label": "Secret Key",
+          "description": "Flask secret key for session encryption (generate with openssl rand -base64 42)",
+          "default": ""
+        },
+        {
+          "name": "INIT_PASSWORD",
+          "label": "Initial Admin Password",
+          "description": "Password for initial admin user setup",
+          "default": ""
+        },
+        {
+          "name": "POSTGRES_USER",
+          "label": "PostgreSQL Username",
+          "default": "postgres"
+        },
+        {
+          "name": "POSTGRES_PASSWORD",
+          "label": "PostgreSQL Password",
+          "description": "Database password for PostgreSQL",
+          "default": "difyai123456"
+        },
+        {
+          "name": "POSTGRES_DB",
+          "label": "PostgreSQL Database",
+          "default": "dify"
+        },
+        {
+          "name": "REDIS_PASSWORD",
+          "label": "Redis Password",
+          "description": "Password for Redis authentication",
+          "default": "difyai123456"
+        },
+        {
+          "name": "WEAVIATE_API_KEY",
+          "label": "Weaviate API Key",
+          "description": "API key for Weaviate vector database",
+          "default": "WVF5YThaHlkYwhGUSmCRgsX3tD5ngdN8pkih"
+        },
+        {
+          "name": "CODE_EXECUTION_API_KEY",
+          "label": "Sandbox API Key",
+          "description": "API key for code execution sandbox",
+          "default": "dify-sandbox"
+        },
+        {
+          "name": "NGINX_HTTP_PORT",
+          "label": "HTTP Port",
+          "description": "Public HTTP port for web interface",
+          "default": "80"
+        },
+        {
+          "name": "NGINX_HTTPS_PORT",
+          "label": "HTTPS Port",
+          "description": "Public HTTPS port (configure SSL certificates)",
+          "default": "443"
+        },
+        {
+          "name": "CONSOLE_API_URL",
+          "label": "Console API URL",
+          "description": "External URL for console API access",
+          "default": "http://localhost/console-api"
+        },
+        {
+          "name": "APP_API_URL",
+          "label": "App API URL",
+          "description": "External URL for application API access",
+          "default": "http://localhost/v1"
+        },
+        {
+          "name": "OPENAI_API_BASE",
+          "label": "OpenAI API Base URL",
+          "description": "Base URL for OpenAI API (or compatible service)",
+          "default": "https://api.openai.com/v1"
+        }
+      ]
+    }
+  ]
+}

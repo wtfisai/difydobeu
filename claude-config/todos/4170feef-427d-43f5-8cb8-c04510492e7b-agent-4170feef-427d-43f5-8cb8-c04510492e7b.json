@@ -1,0 +1,62 @@
+[
+  {
+    "content": "Check Docker container health status",
+    "status": "completed",
+    "activeForm": "Checking Docker container health status"
+  },
+  {
+    "content": "Identify and document unhealthy containers",
+    "status": "completed",
+    "activeForm": "Identifying and documenting unhealthy containers"
+  },
+  {
+    "content": "Use agent-organizer to analyze and repair container issues",
+    "status": "completed",
+    "activeForm": "Using agent-organizer to analyze and repair container issues"
+  },
+  {
+    "content": "Perform comprehensive codebase evaluation",
+    "status": "completed",
+    "activeForm": "Performing comprehensive codebase evaluation"
+  },
+  {
+    "content": "Create Portainer Business Edition docker-compose",
+    "status": "completed",
+    "activeForm": "Creating Portainer Business Edition docker-compose"
+  },
+  {
+    "content": "Create Grafana/Prometheus monitoring stack with alerts",
+    "status": "completed",
+    "activeForm": "Creating Grafana/Prometheus monitoring stack with alerts"
+  },
+  {
+    "content": "Create Jupyter Notebook docker-compose",
+    "status": "completed",
+    "activeForm": "Creating Jupyter Notebook docker-compose"
+  },
+  {
+    "content": "Create LangChain with LangGraph Studio docker-compose",
+    "status": "completed",
+    "activeForm": "Creating LangChain with LangGraph Studio docker-compose"
+  },
+  {
+    "content": "Create TensorFlow latest version docker-compose",
+    "status": "completed",
+    "activeForm": "Creating TensorFlow latest version docker-compose"
+  },
+  {
+    "content": "Create JanusGraph docker-compose",
+    "status": "completed",
+    "activeForm": "Creating JanusGraph docker-compose"
+  },
+  {
+    "content": "Optimize all configurations for performance",
+    "status": "completed",
+    "activeForm": "Optimizing all configurations for performance"
+  },
+  {
+    "content": "Create Scrapy + Scrapyd + ScrapydWeb stack",
+    "status": "in_progress",
+    "activeForm": "Creating Scrapy + Scrapyd + ScrapydWeb stack"
+  }
+]

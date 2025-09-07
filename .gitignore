@@ -1,0 +1,97 @@
+# Environment files
+.env
+.env.local
+.env.production
+.env.development
+
+# Sensitive configuration
+secrets/
+*.key
+*.pem
+*.crt
+*.p12
+
+# Data directories
+data/
+logs/
+backups/
+exports/
+
+# Temporary files
+*.tmp
+*.log
+*.pid
+*.swp
+*~
+
+# Docker volumes
+volumes/
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Archives
+*.tar
+*.tar.gz
+*.zip
+*.rar
+
+# Local configuration overrides
+docker-compose.override.yml
+*.override.yml
+
+# Migration packages
+migration_*.tar.gz*
+export_*/
+
+# Node modules (if any)
+node_modules/
+
+# Python cache (if any)
+__pycache__/
+*.pyc
+*.pyo
+
+# Local development files
+dev/
+test/
+.local/
+
+# Vault data
+vault-data/
+*.vault
+
+# SSL certificates
+*.crt
+*.key
+*.pem
+acme/
+
+# Backup files
+backup-*/
+*.bak
+
+# Kubernetes (if used)
+*.kubeconfig
+kube-config
+
+# Terraform (if used)
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Logs
+*.log
+logs/

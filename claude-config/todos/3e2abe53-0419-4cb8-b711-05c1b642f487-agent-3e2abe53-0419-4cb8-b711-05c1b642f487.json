@@ -1,0 +1,22 @@
+[
+  {
+    "content": "Check current SSH server configuration",
+    "status": "completed",
+    "activeForm": "Checking current SSH server configuration"
+  },
+  {
+    "content": "Backup SSH configuration",
+    "status": "in_progress",
+    "activeForm": "Backing up SSH configuration"
+  },
+  {
+    "content": "Enable both password and key authentication",
+    "status": "pending",
+    "activeForm": "Enabling both authentication methods"
+  },
+  {
+    "content": "Restart SSH service",
+    "status": "pending",
+    "activeForm": "Restarting SSH service"
+  }
+]

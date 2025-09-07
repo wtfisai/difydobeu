@@ -1,0 +1,24 @@
+# Global code owners
+* @wtfisai
+
+# Infrastructure and deployment scripts
+/scripts/ @wtfisai
+/stacks/ @wtfisai
+/.env.example @wtfisai
+/README.md @wtfisai
+
+# Security-sensitive files
+/.github/ @wtfisai
+/claude-config/ @wtfisai
+/stacks/secrets/ @wtfisai
+
+# Docker configurations
+*.yml @wtfisai
+*.yaml @wtfisai
+Dockerfile* @wtfisai
+docker-compose* @wtfisai
+
+# Backup and migration scripts
+/scripts/export-stack.sh @wtfisai
+/scripts/quick-migrate.sh @wtfisai
+/stacks/unified-backup.yml @wtfisai
