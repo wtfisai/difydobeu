@@ -206,3 +206,120 @@ Commit the following CLAUDE.md contents to memory for consistent behavior across
 4. Follow established naming conventions for stacks and configuration files
 5. Utilize comprehensive testing procedures including unit tests and integration tests
 6. Maintain security-first approach with encrypted networks and proper secrets management
+- Commit to memory each of the features of this   🖥️ GUI Services Chart - Dify Dobeu Orchestrator
+
+  ✅ OPERATIONAL GUI SERVICES (5 Services)
+
+  | Service            | Frontend GUI Subdomain(s) | Hosted Port(s)
+    | Key Functions
+                                                                       |
+  |--------------------|---------------------------|------------------------
+  --|-----------------------------------------------------------------------
+  ---------------------------------------------------------------------|
+  | Dify LLM Platform  | https://dfy.dobeu.net     | 3000
+    | • AI/ML model management interface• Chat and completion endpoints•
+  Model routing and optimization• User workspace management               |
+  | Grafana Monitoring | https://grf.dobeu.net     | 3001 (changed from
+  3000) | • Real-time metrics visualization• Custom dashboard creation•
+  Alert rule configuration• Performance monitoring
+     |
+  | pgAdmin Database   | https://pga.dobeu.net     | 5050
+    | • PostgreSQL database administration• Query execution and
+  optimization• Database backup/restore management• User and permission
+  management |
+  | Redis Commander    | https://rdb.dobeu.net     | 8081
+    | • Redis cache visualization• Key-value pair management• Memory usage
+  monitoring• Real-time cache performance                               |
+  | Dify API Dashboard | https://api.dobeu.net     | 5001
+    | • API endpoint testing interface• Authentication token management•
+  Request/response monitoring• API health status                          |
+
+  🟡 GUI SERVICES REQUIRING ATTENTION (3 Services)
+
+  | Service                    | Frontend GUI Subdomain(s) | Hosted Port(s)
+  | Key Functions
+                                                | Status
+            |
+  |----------------------------|---------------------------|----------------
+  |-------------------------------------------------------------------------
+  ----------------------------------------------|---------------------------
+  ----------|
+  | Portainer Business Edition | https://ptr.dobeu.net     | 9000
+  | • Docker container management• Stack deployment interface• Resource
+  monitoring dashboard• Multi-node orchestration    | 🔴 502 Error - Needs
+  initialization |
+  | Jenkins CI/CD              | https://jnk.dobeu.net     | 8080
+  | • Build pipeline management• Automated deployment workflows• Code
+  integration monitoring• Plugin management interface | 🟡 404 Error -
+  Configuration needed |
+  | Prometheus Metrics         | https://prm.dobeu.net     | 9090
+  | • Advanced metrics query interface• Time-series data visualization•
+  Alert rule management• Target service monitoring  | 🟡 Basic Auth
+  Protected             |
+
+  🔴 GUI SERVICES PENDING DEPLOYMENT (7+ Services)
+
+  | Service                  | Frontend GUI Subdomain(s)
+    | Hosted Port(s) | Key Functions
+                                                                       | SSL
+   Status   |
+  |--------------------------|----------------------------------------------
+  --|----------------|------------------------------------------------------
+  ---------------------------------------------------------------------|----
+  ----------|
+  | GitLab Repository        | https://git.dobeu.net
+    | 80/443         | • Git repository management• Code review and
+  collaboration• CI/CD pipeline configuration• Issue and project tracking
+     | ✅ Cert Ready |
+  | Kibana Analytics         | https://elk.dobeu.net
+    | 5601           | • Elasticsearch data visualization• Log analysis and
+  search• Custom dashboard creation• Data discovery interface          | ✅
+  Cert Ready |
+  | HashiCorp Vault          | https://vault.dobeu.net
+    | 8200           | • Secrets management interface• Policy configuration
+  dashboard• Token and certificate management• Audit log visualization | ✅
+  Cert Ready |
+  | Kafka UI                 | https://kfk.dobeu.net
+    | 8080           | • Message queue visualization• Topic and partition
+  management• Consumer group monitoring• Real-time message streaming     |
+  ✅ Cert Ready |
+  | Cost Analytics Dashboard |
+  https://cost.dobeu.nethttps://costdb.dobeu.net | 3010/3011      | • AI
+  model cost tracking• Usage analytics and reporting• Budget management
+  interface• Cost optimization recommendations   | ✅ Cert Ready |
+  | AlertManager             | https://alerts.dobeu.net
+    | 9093           | • Alert rule configuration• Notification management•
+  Incident response dashboard• Alert history and analytics             | ✅
+  Cert Ready |
+  | cAdvisor Metrics         | https://cadvisor.dobeu.net
+    | 8082           | • Container resource monitoring• Performance metrics
+  visualization• Resource usage analytics• Container health dashboard  | ✅
+  Cert Ready |
+
+  🔐 Authentication Summary
+
+  Session-Based Login
+
+  - Grafana: admin / GrafanaAdmin2024!Secure
+  - pgAdmin: admin@dobeu.net / pgAdmin2024!SecureDB
+  - Dify Platform: Initial setup required
+
+  Basic HTTP Authentication
+
+  - Redis Commander: admin / RedisCmd2024!Secure
+  - Prometheus/AlertManager/cAdvisor: Protected (credentials in .env)
+
+  API Key Authentication
+
+  - Dify API: Bearer token based (setup via web interface)
+
+  ---
+  📊 Quick Access Summary
+
+  Total GUI Services: 15+ plannedCurrently Operational: 5 GUI services
+  (33%)Performance: Sub-130ms average response timeSecurity: A+ SSL rating
+  with comprehensive headersAccess Method: All via HTTPS with automatic
+  certificate management
+
+  Primary Access Point: https://dfy.dobeu.net (Main Dify LLM Platform
+  Interface)

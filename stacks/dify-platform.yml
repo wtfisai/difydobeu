@@ -25,61 +25,63 @@ x-shared-env: &shared-api-worker-env
 services:
   # postgres is the primary database for Dify, using the pgvector extension
   # for vector similarity search capabilities.
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: dify-postgres
-    restart: unless-stopped
-    environment:
-      PGUSER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-dify}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    networks:
-      - dify_network
-      - monitoring_network
-    healthcheck:
-      test: ["CMD", "pg_isready"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          cpus: '1'
-          memory: 600M
-        reservations:
-          cpus: '0.5'
-          memory: 300M
+  # DISABLED: Using external PostgreSQL HA cluster
+  # postgres:
+  #   image: pgvector/pgvector:pg16
+  #   container_name: dify-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     PGUSER: ${POSTGRES_USER:-postgres}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #     POSTGRES_DB: ${POSTGRES_DB:-dify}
+  #     PGDATA: /var/lib/postgresql/data/pgdata
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #     - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+  #   ports:
+  #     - "${POSTGRES_PORT:-5432}:5432"
+  #   networks:
+  #     - dify_network
+  #     - monitoring_network
+  #   healthcheck:
+  #     test: ["CMD", "pg_isready"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '1'
+  #         memory: 600M
+  #       reservations:
+  #         cpus: '0.5'
+  #         memory: 300M
 
   # redis is used as a message broker for Celery and for caching.
-  redis:
-    image: redis:7-alpine
-    container_name: dify-redis
-    restart: unless-stopped
-    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
-    volumes:
-      - redis_data:/data
-    networks:
-      - dify_network
-      - monitoring_network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 200M
-        reservations:
-          cpus: '0.25'
-          memory: 100M
+  # DISABLED: Using external Redis HA cluster
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: dify-redis
+  #   restart: unless-stopped
+  #   command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
+  #   volumes:
+  #     - redis_data:/data
+  #   networks:
+  #     - dify_network
+  #     - monitoring_network
+  #   healthcheck:
+  #     test: ["CMD", "redis-cli", "ping"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.5'
+  #         memory: 200M
+  #       reservations:
+  #         cpus: '0.25'
+  #         memory: 100M
 
   # weaviate is an optional vector database for more advanced search capabilities.
   # It can be disabled for a "lite" deployment.
@@ -106,6 +108,8 @@ services:
     networks:
       - dify_network
       - monitoring_network
+      - redis_network
+      - postgres_network
     deploy:
       resources:
         limits:
@@ -125,28 +129,31 @@ services:
       MODE: api
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_HOST: postgres
+      DB_HOST: postgres-primary
       DB_PORT: 5432
       DB_DATABASE: ${POSTGRES_DB:-dify}
-      REDIS_HOST: redis
+      REDIS_HOST: redis-master
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_USE_SSL: 'false'
       REDIS_DB: 0
       WEAVIATE_ENDPOINT: http://weaviate:8080
       WEAVIATE_API_KEY: ${WEAVIATE_API_KEY}
-      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis-master:6379/1
       WEB_API_CORS_ALLOW_ORIGINS: ${WEB_API_CORS_ALLOW_ORIGINS:-https://dfy.dobeu.net}
     volumes:
       - api_storage:/app/storage
     networks:
       - dify_network
       - monitoring_network
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - redis_network
+      - postgres_network
+    # External database and Redis dependencies managed separately
+    # depends_on:
+    #   postgres:
+    #     condition: service_healthy
+    #   redis:
+    #     condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
       interval: 30s
@@ -171,21 +178,23 @@ services:
       MODE: worker
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_HOST: postgres
+      DB_HOST: postgres-primary
       DB_PORT: 5432
       DB_DATABASE: ${POSTGRES_DB:-dify}
-      REDIS_HOST: redis
+      REDIS_HOST: redis-master
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_USE_SSL: 'false'
       REDIS_DB: 0
       WEAVIATE_ENDPOINT: http://weaviate:8080
       WEAVIATE_API_KEY: ${WEAVIATE_API_KEY}
-      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis-master:6379/1
     volumes:
       - api_storage:/app/storage
     networks:
       - dify_network
+      - redis_network
+      - postgres_network
     depends_on:
       - api
     deploy:
@@ -222,36 +231,37 @@ services:
   # caddy provides a reverse proxy for the Dify web and API services.
   # This service is intended to be used when dify-platform is run standalone.
   # In the main deployment, the top-level caddy-ssl service is used instead.
-  caddy:
-    image: caddy:2-alpine
-    container_name: dify-caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-    networks:
-      - dify_network
-      - nginx_network
-      - monitoring_network
-    environment:
-      DOMAIN: ${DOMAIN:-dobeu.net}
-    depends_on:
-      - web
-      - api
-    deploy:
-      resources:
-        limits:
-          cpus: '0.5'
-          memory: 256M
-        reservations:
-          cpus: '0.25'
-          memory: 128M
-
+  # DISABLED: Using main Caddy SSL proxy
+  # caddy:
+  #     image: caddy:2-alpine
+  #     container_name: dify-caddy
+  #     restart: unless-stopped
+  #     ports:
+  #       - "80:80"
+  #       - "443:443"
+  #       - "443:443/udp"
+  #     volumes:
+  #       - caddy_data:/data
+  #       - caddy_config:/config
+  #       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+  #     networks:
+  #       - dify_network
+  #       - nginx_network
+  #       - monitoring_network
+  #     environment:
+  #       DOMAIN: ${DOMAIN:-dobeu.net}
+  #     depends_on:
+  #       - web
+  #       - api
+  #     deploy:
+  #       resources:
+  #         limits:
+  #           cpus: '0.5'
+  #           memory: 256M
+  #         reservations:
+  #           cpus: '0.25'
+  #           memory: 128M
+  # 
   # node-exporter collects system metrics for Prometheus.
   node-exporter:
     image: prom/node-exporter:latest
@@ -277,35 +287,37 @@ services:
           memory: 128M
 
   # backup service performs regular backups of the PostgreSQL database.
-  backup:
-    image: postgres:16-alpine
-    container_name: dify-backup
-    restart: unless-stopped
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-dify}
-      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
-    volumes:
-      - backup_data:/backups
-      - api_storage:/app/storage:ro
-      - ./backup/backup-script.sh:/backup-script.sh:ro
-    networks:
-      - dify_network
-    depends_on:
-      - postgres
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        echo "$$BACKUP_SCHEDULE /backup-script.sh" | crontab -
-        crond -f -l 8
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 256M
+  # DISABLED: Using unified backup system
+  # backup:
+  #   image: postgres:16-alpine
+  #   container_name: dify-backup
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_HOST: postgres-primary
+  #     POSTGRES_USER: ${POSTGRES_USER:-postgres}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #     POSTGRES_DB: ${POSTGRES_DB:-dify}
+  #     BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
+  #     BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+  #   volumes:
+  #     - backup_data:/backups
+  #     - api_storage:/app/storage:ro
+  #     - ./stacks/backup/backup-script.sh:/backup-script.sh:ro
+  #   networks:
+  #     - dify_network
+  #     - postgres_network
+  #   depends_on:
+  #     - postgres
+  #   entrypoint: ["/bin/sh", "-c"]
+  #   command:
+  #     - |
+  #       echo "$$BACKUP_SCHEDULE /backup-script.sh" | crontab -
+  #       crond -f -l 8
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 256M
 
 volumes:
   postgres_data:
@@ -332,4 +344,8 @@ networks:
   monitoring_network:
     external: true
   nginx_network:
+    external: true
+  redis_network:
+    external: true
+  postgres_network:
     external: true

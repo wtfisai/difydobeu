@@ -17,7 +17,7 @@ services:
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_master_data:/data
-      - ./redis/redis-master.conf:/usr/local/etc/redis/redis.conf
+      - ./stacks/redis/redis-master.conf:/usr/local/etc/redis/redis.conf
     ports:
       - '${REDIS_MASTER_PORT:-6379}:6379'
     networks:
@@ -47,7 +47,7 @@ services:
     command: redis-server --slaveof redis-master 6379 --masterauth ${REDIS_PASSWORD} --requirepass ${REDIS_PASSWORD} --appendonly yes
     volumes:
       - redis_slave1_data:/data
-      - ./redis/redis-slave.conf:/usr/local/etc/redis/redis.conf
+      - ./stacks/redis/redis-slave.conf:/usr/local/etc/redis/redis.conf
     ports:
       - '${REDIS_SLAVE1_PORT:-6380}:6379'
     networks:
@@ -76,7 +76,7 @@ services:
     command: redis-server --slaveof redis-master 6379 --masterauth ${REDIS_PASSWORD} --requirepass ${REDIS_PASSWORD} --appendonly yes
     volumes:
       - redis_slave2_data:/data
-      - ./redis/redis-slave.conf:/usr/local/etc/redis/redis.conf
+      - ./stacks/redis/redis-slave.conf:/usr/local/etc/redis/redis.conf
     ports:
       - '${REDIS_SLAVE2_PORT:-6381}:6379'
     networks:
@@ -105,7 +105,7 @@ services:
     restart: unless-stopped
     command: redis-sentinel /usr/local/etc/redis/sentinel.conf
     volumes:
-      - ./redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
+      - ./stacks/redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
       - redis_sentinel1_data:/data
     ports:
       - '${REDIS_SENTINEL1_PORT:-26379}:26379'
@@ -128,7 +128,7 @@ services:
     restart: unless-stopped
     command: redis-sentinel /usr/local/etc/redis/sentinel.conf
     volumes:
-      - ./redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
+      - ./stacks/redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
       - redis_sentinel2_data:/data
     ports:
       - '${REDIS_SENTINEL2_PORT:-26380}:26379'
@@ -151,7 +151,7 @@ services:
     restart: unless-stopped
     command: redis-sentinel /usr/local/etc/redis/sentinel.conf
     volumes:
-      - ./redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
+      - ./stacks/redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf
       - redis_sentinel3_data:/data
     ports:
       - '${REDIS_SENTINEL3_PORT:-26381}:26379'

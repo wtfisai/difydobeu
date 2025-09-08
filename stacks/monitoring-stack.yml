@@ -63,7 +63,7 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning
       - ./grafana/dashboards:/var/lib/grafana/dashboards
     ports:
-      - '${GRAFANA_PORT:-3000}:3000'
+      - '${GRAFANA_PORT:-3001}:3000'
     networks:
       - monitoring_network
     depends_on:
@@ -78,29 +78,30 @@ services:
           memory: 256M
 
   # node-exporter collects hardware and OS metrics from the host machine.
-  node-exporter:
-    image: prom/node-exporter:latest
-    container_name: node-exporter
-    restart: unless-stopped
-    command:
-      - '--path.procfs=/host/proc'
-      - '--path.rootfs=/rootfs'
-      - '--path.sysfs=/host/sys'
-      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
-    volumes:
-      - /proc:/host/proc:ro
-      - /sys:/host/sys:ro
-      - /:/rootfs:ro
-    ports:
-      - '${NODE_EXPORTER_PORT:-9100}:9100'
-    networks:
-      - monitoring_network
-    deploy:
-      mode: global
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 128M
+  # DISABLED: Using node-exporter from Dify platform stack (port 9100)
+  # node-exporter:
+  #   image: prom/node-exporter:latest
+  #   container_name: node-exporter
+  #   restart: unless-stopped
+  #   command:
+  #     - '--path.procfs=/host/proc'
+  #     - '--path.rootfs=/rootfs'
+  #     - '--path.sysfs=/host/sys'
+  #     - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+  #   volumes:
+  #     - /proc:/host/proc:ro
+  #     - /sys:/host/sys:ro
+  #     - /:/rootfs:ro
+  #   ports:
+  #     - '${NODE_EXPORTER_PORT:-9100}:9100'
+  #   networks:
+  #     - monitoring_network
+  #   deploy:
+  #     mode: global
+  #     resources:
+  #       limits:
+  #         cpus: '0.25'
+  #         memory: 128M
 
   # cadvisor collects metrics about running containers.
   cadvisor:
@@ -117,7 +118,7 @@ services:
       - /var/lib/docker:/var/lib/docker:ro
       - /cgroup:/cgroup:ro
     ports:
-      - '${CADVISOR_PORT:-8080}:8080'
+      - '${CADVISOR_PORT:-8082}:8080'
     networks:
       - monitoring_network
     deploy:
@@ -202,7 +203,4 @@ volumes:
 
 networks:
   monitoring_network:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.28.0.0/24
+    external: true

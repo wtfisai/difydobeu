@@ -5,6 +5,17 @@
 {
     # Email for Let's Encrypt notifications
     email {$ACME_EMAIL}
+    
+    # ACME CA for Let's Encrypt  
+    acme_ca https://acme-v02.api.letsencrypt.org/directory
+    
+    # Auto HTTPS settings (disable redirects for manual control)
+    auto_https disable_redirects
+    
+    # Security defaults
+    servers {
+        protocols h1 h2 h3
+    }
 }
 
 # Main Dify LLM Platform
@@ -122,6 +133,54 @@ prm.dobeu.net {
     }
 }
 
+# AlertManager for Prometheus Alerts
+alerts.dobeu.net {
+    reverse_proxy alertmanager:9093
+    
+    encode gzip
+    
+    # Basic auth for AlertManager (security)
+    basic_auth {
+        admin $2a$14$hNKNqRyLk9VkHfwgEHRzK.bW9tz5jI7QjSQH7nPlGe0c8s5kN.Z8K
+    }
+    
+    log {
+        output file /var/log/caddy/alertmanager.log
+    }
+}
+
+# cAdvisor Container Metrics
+cadvisor.dobeu.net {
+    reverse_proxy cadvisor:8080
+    
+    encode gzip
+    
+    # Basic auth for cAdvisor (security)  
+    basic_auth {
+        admin $2a$14$hNKNqRyLk9VkHfwgEHRzK.bW9tz5jI7QjSQH7nPlGe0c8s5kN.Z8K
+    }
+    
+    log {
+        output file /var/log/caddy/cadvisor.log
+    }
+}
+
+# Loki Log Aggregation
+loki.dobeu.net {
+    reverse_proxy loki:3100
+    
+    encode gzip
+    
+    # Basic auth for Loki (security)
+    basic_auth {
+        admin $2a$14$hNKNqRyLk9VkHfwgEHRzK.bW9tz5jI7QjSQH7nPlGe0c8s5kN.Z8K
+    }
+    
+    log {
+        output file /var/log/caddy/loki.log
+    }
+}
+
 # Jenkins CI/CD
 jnk.dobeu.net {
     reverse_proxy jenkins:8080
@@ -204,7 +263,10 @@ health.dobeu.net {
     }
 }
 
-# Catch-all for undefined subdomains
-*.dobeu.net {
-    respond "Subdomain not configured" 404
+# HTTP to HTTPS redirects for all configured subdomains
+http://dfy.dobeu.net, http://api.dobeu.net, http://ptr.dobeu.net, http://grf.dobeu.net, http://prm.dobeu.net, http://alerts.dobeu.net, http://cadvisor.dobeu.net, http://loki.dobeu.net, http://jnk.dobeu.net, http://git.dobeu.net, http://rdb.dobeu.net, http://pga.dobeu.net, http://kfk.dobeu.net, http://elk.dobeu.net, http://health.dobeu.net {
+    redir https://{host}{uri} permanent
 }
+
+# Default handler for unmatched requests
+# Note: Removing wildcard catch-all to avoid DNS challenge requirement
