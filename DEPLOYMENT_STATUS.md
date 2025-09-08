@@ -86,6 +86,12 @@ All DNS records configured and ready for SSL certificate generation:
 - **pgAdmin**: http://localhost:5050
 - **Redis Commander**: http://localhost:8081
 - **Caddy Admin**: http://localhost:2019
+- **Dify Platform**: http://localhost:3000 (main application)
+- **Dify API**: http://localhost:5001
+- **Grafana**: http://localhost:3000 (monitoring dashboards)
+- **Prometheus**: http://localhost:9090 (metrics collection)
+- **Jenkins**: http://localhost:8085 (CI/CD platform)
+- **Weaviate**: http://localhost:8080 (vector database)
 
 ### SSL Access (after DNS propagation):
 - **Portainer BE**: https://ptr.dobeu.net
