@@ -1,0 +1,24 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Dify Primary DB",
+      "Group": "Servers",
+      "Host": "postgres-primary",
+      "Port": 5432,
+      "MaintenanceDB": "dify",
+      "Username": "postgres",
+      "PassFile": "/tmp/pgpass",
+      "SSLMode": "prefer"
+    },
+    "2": {
+      "Name": "Dify Replica DB",
+      "Group": "Servers", 
+      "Host": "postgres-replica",
+      "Port": 5432,
+      "MaintenanceDB": "dify",
+      "Username": "postgres",
+      "PassFile": "/tmp/pgpass",
+      "SSLMode": "prefer"
+    }
+  }
+}

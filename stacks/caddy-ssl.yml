@@ -146,7 +146,7 @@ volumes:
     driver: local
     driver_opts:
       type: none
-      device: ${PWD}/data/caddy
+      device: /home/jeremyw/projects/difydobeu/data/caddy
       o: bind
   caddy_config:
     driver: local

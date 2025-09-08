@@ -232,7 +232,7 @@ services:
   # helm-repository provides a repository for storing and serving Helm charts,
   # enabling Kubernetes integration.
   helm-repository:
-    image: chartmuseum/chartmuseum:v0.16.0
+    image: chartmuseum/chartmuseum:v0.15.0
     container_name: portainer-helm-repo
     restart: unless-stopped
     security_opt:
