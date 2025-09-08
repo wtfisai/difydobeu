@@ -64,7 +64,7 @@ api.dobeu.net {
 
 # Portainer Business Edition (Single/Multi-Node)
 ptr.dobeu.net {
-    reverse_proxy portainer-business:9000 portainer-manager:9000
+    reverse_proxy portainer-business:9000
     
     encode gzip
     
