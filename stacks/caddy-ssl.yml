@@ -40,10 +40,11 @@ services:
     labels:
       - "caddy.dobeu.net"
     healthcheck:
-      test: ["CMD", "caddy", "version"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:2019/config/"]
       interval: 30s
       timeout: 10s
       retries: 3
+      start_period: 40s
     deploy:
       resources:
         limits:
