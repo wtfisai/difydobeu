@@ -1,0 +1,196 @@
+version: '3.8'
+
+networks:
+  dify_network:
+    external: true
+
+volumes:
+  dify_app_data:
+  dify_db_data:
+  dify_redis_data:
+  dify_weaviate_data:
+
+services:
+  # Dify API - Core backend service
+  dify-api:
+    image: langgenius/dify-api:${DIFY_VERSION:-0.8.0}
+    container_name: dify-api
+    restart: unless-stopped
+    environment:
+      # Core Configuration
+      - MODE=api
+      - LOG_LEVEL=INFO
+      - SECRET_KEY=${SECRET_KEY}
+      - INIT_PASSWORD=${INIT_PASSWORD}
+      - CONSOLE_WEB_URL=${CONSOLE_WEB_URL:-https://dfy.dobeu.net}
+      - WEB_API_CORS_ALLOW_ORIGINS=${WEB_API_CORS_ALLOW_ORIGINS:-https://dfy.dobeu.net}
+      
+      # Database Configuration
+      - DB_USERNAME=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_HOST=postgres-primary
+      - DB_PORT=5432
+      - DB_DATABASE=${POSTGRES_DB:-dify}
+      
+      # Redis Configuration
+      - REDIS_HOST=redis-master
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_USE_SSL=false
+      
+      # Celery Configuration
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis-master:6379/1
+      
+      # Vector Database Configuration
+      - VECTOR_STORE=weaviate
+      - WEAVIATE_ENDPOINT=http://dify-weaviate:8080
+      - WEAVIATE_API_KEY=${WEAVIATE_API_KEY}
+      
+      # Code Execution
+      - CODE_EXECUTION_ENDPOINT=http://dify-sandbox:8194
+      - CODE_EXECUTION_API_KEY=${CODE_EXECUTION_API_KEY}
+      
+      # API Configuration
+      - APP_API_URL=${APP_API_URL:-https://api.dobeu.net/v1}
+      - CONSOLE_API_URL=${CONSOLE_API_URL:-https://api.dobeu.net/console-api}
+      
+      # OpenAI Configuration
+      - OPENAI_API_BASE=${OPENAI_API_BASE:-https://api.openai.com/v1}
+    volumes:
+      - dify_app_data:/app/storage
+    networks:
+      - dify_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      - postgres-primary
+      - redis-master
+      - dify-weaviate
+
+  # Dify Worker - Background task processor
+  dify-worker:
+    image: langgenius/dify-api:${DIFY_VERSION:-0.8.0}
+    container_name: dify-worker
+    restart: unless-stopped
+    environment:
+      # Core Configuration
+      - MODE=worker
+      - LOG_LEVEL=INFO
+      - SECRET_KEY=${SECRET_KEY}
+      
+      # Database Configuration
+      - DB_USERNAME=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_HOST=postgres-primary
+      - DB_PORT=5432
+      - DB_DATABASE=${POSTGRES_DB:-dify}
+      
+      # Redis Configuration
+      - REDIS_HOST=redis-master
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_USE_SSL=false
+      
+      # Celery Configuration
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis-master:6379/1
+      
+      # Vector Database Configuration
+      - VECTOR_STORE=weaviate
+      - WEAVIATE_ENDPOINT=http://dify-weaviate:8080
+      - WEAVIATE_API_KEY=${WEAVIATE_API_KEY}
+    volumes:
+      - dify_app_data:/app/storage
+    networks:
+      - dify_network
+    depends_on:
+      - postgres-primary
+      - redis-master
+      - dify-weaviate
+
+  # Dify Web Interface
+  dify-web:
+    image: langgenius/dify-web:${DIFY_VERSION:-0.8.0}
+    container_name: dify-web
+    restart: unless-stopped
+    environment:
+      - CONSOLE_API_URL=${CONSOLE_API_URL:-https://api.dobeu.net/console-api}
+      - APP_API_URL=${APP_API_URL:-https://api.dobeu.net/v1}
+    networks:
+      - dify_network
+    depends_on:
+      - dify-api
+
+  # Weaviate Vector Database
+  dify-weaviate:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.25.0
+    container_name: dify-weaviate
+    restart: unless-stopped
+    command:
+      --host
+      0.0.0.0
+      --port
+      '8080'
+      --scheme
+      http
+    environment:
+      - QUERY_DEFAULTS_LIMIT=25
+      - AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=false
+      - AUTHENTICATION_APIKEY_ENABLED=true
+      - AUTHENTICATION_APIKEY_ALLOWED_KEYS=${WEAVIATE_API_KEY}
+      - AUTHENTICATION_APIKEY_USERS=admin
+      - AUTHORIZATION_ADMINLIST_ENABLED=true
+      - AUTHORIZATION_ADMINLIST_USERS=admin
+      - PERSISTENCE_DATA_PATH=/var/lib/weaviate
+      - DEFAULT_VECTORIZER_MODULE=none
+      - CLUSTER_HOSTNAME=node1
+    volumes:
+      - dify_weaviate_data:/var/lib/weaviate
+    networks:
+      - dify_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/v1/.well-known/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Code Execution Sandbox
+  dify-sandbox:
+    image: langgenius/dify-sandbox:0.2.1
+    container_name: dify-sandbox
+    restart: unless-stopped
+    environment:
+      - API_KEY=${CODE_EXECUTION_API_KEY}
+      - GIN_MODE=release
+      - WORKER_TIMEOUT=15
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - dify_network
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
+    cap_add:
+      - SYS_ADMIN
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8194/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Node Exporter for monitoring
+  dify-node-exporter:
+    image: prom/node-exporter:latest
+    container_name: dify-node-exporter
+    restart: unless-stopped
+    command:
+      - '--path.rootfs=/host'
+    pid: host
+    volumes:
+      - '/:/host:ro,rslave'
+    ports:
+      - "9100:9100"
+    networks:
+      - dify_network
