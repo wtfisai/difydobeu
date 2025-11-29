@@ -76,7 +76,7 @@ services:
     networks:
       - gitlab_network
     environment:
-      - CI_SERVER_URL=https://gitlab
+      - CI_SERVER_URL=https://gitlab.local
       - REGISTRATION_TOKEN=${RUNNER_REGISTRATION_TOKEN}
     depends_on:
       - gitlab
