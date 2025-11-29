@@ -17,7 +17,7 @@ class TestGitlabStack(unittest.TestCase):
         for env_var in runner_service['environment']:
             if env_var.startswith('CI_SERVER_URL='):
                 ci_server_url_found = True
-                self.assertEqual(env_var, 'CI_SERVER_URL=https://gitlab')
+                self.assertEqual(env_var, 'CI_SERVER_URL=https://gitlab.local')
                 break
 
         if not ci_server_url_found:
